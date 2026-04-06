@@ -73,7 +73,7 @@
     listPicker.setAttribute("aria-hidden", "true");
   };
 
-  const debounce = (callback, delay = 300) => {
+  const debounce = (callback, delay = 250) => {
     let timeoutId;
     return (...args) => {
       clearTimeout(timeoutId);
@@ -283,7 +283,7 @@
   };
 
   const searchMovies = async (query) => {
-    const results = await fetchFromApi("/api/search", {
+    const results = await fetchFromApi("/.netlify/functions/search", {
       query,
       indianOnly: indianOnlyEnabled ? "1" : "0",
     });
@@ -304,7 +304,7 @@
       return [];
     }
 
-    return fetchFromApi("/api/discover", {
+    return fetchFromApi("/.netlify/functions/discover", {
       genre: selectedGenreId,
       language: selectedLangCode,
     });
