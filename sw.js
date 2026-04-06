@@ -1,4 +1,4 @@
-const CORE_CACHE = "midnight-cinema-core-v1";
+const CORE_CACHE = "midnight-cinema-core-v2";
 const POSTER_CACHE = "midnight-cinema-posters-v1";
 
 const CORE_FILES = [
@@ -8,6 +8,10 @@ const CORE_FILES = [
   "./app.js",
   "./db.js",
   "./manifest.json",
+  "./icons/icon-192.svg",
+  "./icons/icon-512.svg",
+  "https://cdn.tailwindcss.com",
+  "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap",
 ];
 
 self.addEventListener("install", (event) => {
@@ -50,7 +54,17 @@ self.addEventListener("fetch", (event) => {
   }
 
   const isSameOrigin = url.origin === self.location.origin;
-  if (isSameOrigin) {
+  const isApiRequest = url.pathname.startsWith("/.netlify/functions/") || url.pathname.startsWith("/api/");
+  const isUiDependency =
+    url.href === "https://cdn.tailwindcss.com" ||
+    url.href.startsWith("https://fonts.googleapis.com/");
+  const isUiFileRequest =
+    request.mode === "navigate" ||
+    ["document", "script", "style", "image", "font"].includes(request.destination) ||
+    url.pathname.endsWith(".json") ||
+    url.pathname.endsWith(".svg");
+
+  if ((isSameOrigin && !isApiRequest && isUiFileRequest) || isUiDependency) {
     event.respondWith(cacheFirstCore(request));
   }
 });

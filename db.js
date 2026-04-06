@@ -75,7 +75,21 @@
     });
   };
 
+  const requestPersistentStorage = async () => {
+    if (!navigator.storage || typeof navigator.storage.persist !== "function") {
+      return false;
+    }
+
+    const granted = await navigator.storage.persist();
+    if (granted) {
+      console.log("Storage is persistent");
+    }
+
+    return granted;
+  };
+
   window.addMovie = addMovie;
   window.getAllMovies = getAllMovies;
   window.updateMovie = updateMovie;
+  window.requestPersistentStorage = requestPersistentStorage;
 })();

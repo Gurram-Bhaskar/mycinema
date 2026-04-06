@@ -24,6 +24,10 @@
   const movieTags = document.getElementById("movie-tags");
   const movieSheetSave = document.getElementById("movie-sheet-save");
 
+  if (typeof window.requestPersistentStorage === "function") {
+    window.requestPersistentStorage().catch(() => {});
+  }
+
   if (!searchInput || !searchResults) {
     return;
   }
