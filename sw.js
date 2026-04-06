@@ -7,7 +7,6 @@ const CORE_FILES = [
   "./style.css",
   "./app.js",
   "./db.js",
-  "./config.js",
   "./manifest.json",
 ];
 

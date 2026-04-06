@@ -265,21 +265,30 @@
 
   const allowedIndianLanguages = new Set(["te", "ta", "hi", "kn", "ml"]);
 
-  const searchMovies = async (query) => {
-    if (typeof TMDB_API_KEY !== "string" || TMDB_API_KEY.length === 0) {
-      throw new Error("TMDB API key is missing.");
-    }
+  const fetchFromApi = async (path, params) => {
+    const endpoint = new URL(path, window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && String(value).length > 0) {
+        endpoint.searchParams.set(key, String(value));
+      }
+    });
 
-    const languageFilter = indianOnlyEnabled ? "&with_original_language=te|ta|hi|kn|ml" : "";
-    const endpoint = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}&language=en-US&region=IN&include_adult=false${languageFilter}`;
-    const response = await fetch(endpoint);
-
+    const response = await fetch(endpoint.toString());
     if (!response.ok) {
-      throw new Error("Search request failed");
+      throw new Error("API request failed");
     }
 
     const data = await response.json();
-    const filteredResults = (data.results || []).filter((movie) => {
+    return data.results || [];
+  };
+
+  const searchMovies = async (query) => {
+    const results = await fetchFromApi("/api/search", {
+      query,
+      indianOnly: indianOnlyEnabled ? "1" : "0",
+    });
+
+    const filteredResults = results.filter((movie) => {
       if (!indianOnlyEnabled) {
         return true;
       }
@@ -291,23 +300,14 @@
   };
 
   const discoverMovies = async (selectedGenreId, selectedLangCode) => {
-    if (typeof TMDB_API_KEY !== "string" || TMDB_API_KEY.length === 0) {
-      throw new Error("TMDB API key is missing.");
-    }
-
     if (!selectedGenreId && !selectedLangCode) {
       return [];
     }
 
-    const endpoint = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&with_genres=${encodeURIComponent(selectedGenreId)}&with_original_language=${encodeURIComponent(selectedLangCode)}&region=IN&sort_by=popularity.desc`;
-    const response = await fetch(endpoint);
-
-    if (!response.ok) {
-      throw new Error("Discover request failed");
-    }
-
-    const data = await response.json();
-    return data.results || [];
+    return fetchFromApi("/api/discover", {
+      genre: selectedGenreId,
+      language: selectedLangCode,
+    });
   };
 
   const clearDiscoverFilters = () => {
