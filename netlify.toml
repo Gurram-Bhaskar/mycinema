@@ -1,13 +1,4 @@
 [build]
-  publish = "."
-  functions = "netlify/functions"
-
-[[redirects]]
-  from = "/api/search"
-  to = "/.netlify/functions/search"
-  status = 200
-
-[[redirects]]
-  from = "/api/discover"
-  to = "/.netlify/functions/discover"
-  status = 200
+  # Static preview / backup retrieval only. Never publish local data or secrets.
+  command = "mkdir -p dist && cp -R index.html app.js db.js icons.js style.css catalog.json manifest.json sw.js icons assets dist/"
+  publish = "dist"

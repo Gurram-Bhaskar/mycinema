@@ -1,95 +1,54 @@
-(function () {
-  const DB_NAME = "MidnightCinemaDB";
-  const DB_VERSION = 2;
-  const STORE_NAME = "movies";
+// Library writes go only to the local SQLite service.
+export async function api(path, method = "GET", body, signal) {
+  let response;
+  try {
+    response = await fetch("/api/" + path, {
+      method, signal, cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error("Can't reach the local library. Start My Cinema and try again.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.error || "The local library is unavailable.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
 
-  let databasePromise;
-
-  const openDatabase = () => {
-    if (databasePromise) {
-      return databasePromise;
-    }
-
-    databasePromise = new Promise((resolve, reject) => {
-      if (!window.indexedDB) {
-        reject(new Error("IndexedDB is not supported in this browser."));
-        return;
+// Open without requesting a new version. Never upgrade, clear or write to the old store.
+export function readLegacy() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return resolve([]);
+    const request = indexedDB.open("MidnightCinemaDB");
+    request.onupgradeneeded = () => {
+      request.transaction.abort();
+      resolve([]);
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (db.objectStoreNames.contains("movies")) {
+        const records = db.transaction("movies").objectStore("movies").getAll();
+        records.onsuccess = () => resolve(records.result);
+        records.onerror = () => reject(records.error);
+      } else {
+        resolve([]);
       }
+      db.close();
+    };
+  });
+}
 
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-      request.onupgradeneeded = () => {
-        const db = request.result;
-
-        if (db.objectStoreNames.contains(STORE_NAME)) {
-          db.deleteObjectStore(STORE_NAME);
-        }
-
-        const store = db.createObjectStore(STORE_NAME, { keyPath: "tmdbId" });
-        store.createIndex("listType", "listType", { unique: false });
-      };
-
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error("Failed to open IndexedDB."));
-    });
-
-    return databasePromise;
-  };
-
-  const addMovie = async (movie) => {
-    const db = await openDatabase();
-
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      const request = store.add(movie);
-
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error("Failed to add movie."));
-    });
-  };
-
-  const getAllMovies = async () => {
-    const db = await openDatabase();
-
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const request = store.getAll();
-
-      request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject(request.error || new Error("Failed to read movies."));
-    });
-  };
-
-  const updateMovie = async (movie) => {
-    const db = await openDatabase();
-
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      const request = store.put(movie);
-
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error("Failed to update movie."));
-    });
-  };
-
-  const requestPersistentStorage = async () => {
-    if (!navigator.storage || typeof navigator.storage.persist !== "function") {
-      return false;
-    }
-
-    const granted = await navigator.storage.persist();
-    if (granted) {
-      console.log("Storage is persistent");
-    }
-
-    return granted;
-  };
-
-  window.addMovie = addMovie;
-  window.getAllMovies = getAllMovies;
-  window.updateMovie = updateMovie;
-  window.requestPersistentStorage = requestPersistentStorage;
-})();
+export function downloadBackup(movies) {
+  const content = JSON.stringify({ exportedAt: new Date().toISOString(), movies }, null, 2);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  link.download = `my-cinema-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

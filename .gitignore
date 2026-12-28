@@ -1,7 +1,22 @@
 # Local secrets
 config.js
+.env
+.env.local
 
 # OS/editor noise
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Local database and downloaded backups
+data/
+*.sqlite3*
+my-cinema-*.json
+midnight-cinema-backup-*.json
+
+# Local runtime and generated static build
+__pycache__/
+*.py[cod]
+.venv/
+.netlify/
+dist/

@@ -1,884 +1,191 @@
 <!doctype html>
-<html lang="en" class="h-full">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#18181b" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="My Cinema" />
-    <meta name="description" content="My Cinema - mobile movie tracker" />
-    <title>My Cinema</title>
-    <link rel="manifest" href="./manifest.json" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ["Manrope", "ui-sans-serif", "system-ui", "sans-serif"],
-            },
-          },
-        },
-      };
-    </script>
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
-    />
-    <link rel="stylesheet" href="./style.css" />
-  </head>
-  <body class="h-full bg-zinc-900 text-zinc-300 antialiased">
-    <div class="mx-auto flex min-h-full w-full max-w-md flex-col bg-zinc-900">
-      <header
-        class="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-900/95 px-5 pb-4 pt-safe backdrop-blur"
-      >
-        <div class="flex items-center justify-between pt-3">
-          <h1 class="text-xl font-semibold tracking-tight text-zinc-100">My Cinema</h1>
-          <button
-            id="settings-open"
-            type="button"
-            class="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
-            aria-label="Open settings"
-          >
-            <svg
-              class="h-5 w-5"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke-width="1.7"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="m10.5 6 1.5-3 1.5 3M10.5 18l1.5 3 1.5-3M6 10.5l-3 1.5 3 1.5M18 10.5l3 1.5-3 1.5M7.757 7.757l-2.12-2.12.707-.708 2.12 2.12M16.243 16.243l2.12 2.12-.707.708-2.12-2.12M7.757 16.243l-2.12 2.12.707.708 2.12-2.12M16.243 7.757l2.12-2.12-.707-.708-2.12 2.12M15.75 12A3.75 3.75 0 1 1 8.25 12a3.75 3.75 0 0 1 7.5 0Z"
-              />
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <main class="flex-1 px-5 pb-28 pt-5">
-        <section id="search-view" class="space-y-5" aria-label="Search View">
-          <section class="space-y-3">
-            <div class="flex items-center gap-2">
-              <label class="flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-zinc-800 px-4 py-4" for="movie-search">
-                <svg
-                  class="h-5 w-5 text-zinc-500"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke-width="1.7"
-                  stroke="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="m21 21-4.35-4.35m1.6-5.15a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"
-                  />
-                </svg>
-                <input
-                  id="movie-search"
-                  type="text"
-                  placeholder="Search exact movie title (e.g., Orange, Devara)..."
-                  class="w-full bg-transparent text-base text-zinc-200 placeholder-zinc-500 outline-none"
-                />
-              </label>
-
-              <button
-                id="indian-only-toggle"
-                type="button"
-                aria-pressed="false"
-                class="shrink-0 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100"
-              >
-                Indian Only
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label for="genre-filter" class="block sm:col-span-1">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Genre</span>
-                <select
-                  id="genre-filter"
-                  class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 outline-none"
-                >
-                  <option value="">All Genres</option>
-                  <option value="28">Action</option>
-                  <option value="35">Comedy</option>
-                  <option value="18">Drama</option>
-                  <option value="10749">Romance</option>
-                  <option value="53">Thriller</option>
-                  <option value="27">Horror</option>
-                  <option value="878">Sci-Fi</option>
-                </select>
-              </label>
-
-              <label for="language-filter" class="block sm:col-span-1">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Language</span>
-                <select
-                  id="language-filter"
-                  class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 outline-none"
-                >
-                  <option value="">All Languages</option>
-                  <option value="te">Telugu (te)</option>
-                  <option value="ta">Tamil (ta)</option>
-                  <option value="hi">Hindi (hi)</option>
-                  <option value="ml">Malayalam (ml)</option>
-                  <option value="kn">Kannada (kn)</option>
-                  <option value="en">English (en)</option>
-                  <option value="ko">Korean (ko)</option>
-                  <option value="ja">Japanese (ja)</option>
-                </select>
-              </label>
-
-              <label for="sort-by" class="block">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Sort</span>
-                <select
-                  id="sort-by"
-                  class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 outline-none"
-                >
-                  <option value="newest">Newest First</option>
-                  <option value="oldest">Oldest First</option>
-                  <option value="title-asc">Title A-Z</option>
-                  <option value="rating-desc">Top Rated</option>
-                </select>
-              </label>
-
-              <label for="min-year" class="block">
-                <span class="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Min Year</span>
-                <input
-                  id="min-year"
-                  type="number"
-                  min="1900"
-                  max="2100"
-                  placeholder="e.g. 2020"
-                  class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-200 placeholder-zinc-500 outline-none"
-                />
-              </label>
-
-              <label class="mt-5 flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-300 sm:mt-0">
-                <input id="new-only" type="checkbox" class="h-4 w-4 accent-slate-500" />
-                <span>New Only (60d)</span>
-              </label>
-            </div>
-          </section>
-
-          <section class="space-y-3" aria-label="Search Results">
-            <h2 class="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Search Results</h2>
-
-            <div id="search-results" class="space-y-3">
-              <p class="rounded-2xl bg-zinc-800/60 p-4 text-sm text-zinc-500">Start typing to search for movies.</p>
-            </div>
-          </section>
-        </section>
-
-        <section id="watched-view" class="hidden space-y-4" aria-label="Watched View">
-          <h2 class="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Watched</h2>
-          <div id="watched-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <p class="col-span-full rounded-xl bg-zinc-800/60 p-4 text-sm text-zinc-500">No watched movies yet.</p>
-          </div>
-        </section>
-
-        <section id="watch-later-view" class="hidden space-y-4" aria-label="Watch Later View">
-          <h2 class="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Watch Later</h2>
-          <div id="watch-later-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <p class="col-span-full rounded-xl bg-zinc-800/60 p-4 text-sm text-zinc-500">No watch later movies yet.</p>
-          </div>
-        </section>
-
-        <section id="favorites-view" class="hidden space-y-4" aria-label="Favorites View">
-          <h2 class="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Favorites</h2>
-          <div id="favorites-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <p class="col-span-full rounded-xl bg-zinc-800/60 p-4 text-sm text-zinc-500">No favorite movies yet.</p>
-          </div>
-        </section>
-      </main>
-
-      <nav
-        aria-label="Bottom Navigation"
-        class="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-md border-t border-zinc-800 bg-zinc-900/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur"
-      >
-        <ul class="grid grid-cols-4 gap-2">
-          <li>
-            <button
-              type="button"
-              data-tab="search"
-              class="flex w-full flex-col items-center justify-center gap-1 rounded-xl bg-zinc-800/70 py-2 text-slate-100"
-              aria-current="page"
-            >
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.8"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="m21 21-4.35-4.35m1.6-5.15a6.75 6.75 0 1 1-13.5 0 6.75 6.75 0 0 1 13.5 0Z"
-                />
-              </svg>
-              <span class="text-[11px] font-medium">Search</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-tab="watched"
-              class="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-zinc-400 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-            >
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.8"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M9 12.75 11.25 15 15 9.75m6 2.25a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                />
-              </svg>
-              <span class="text-[11px] font-medium">Watched</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-tab="favorites"
-              class="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-zinc-400 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-            >
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.8"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="m21 8.25c0-2.485-2.019-4.5-4.5-4.5-1.74 0-3.247.995-3.986 2.447a4.48 4.48 0 0 0-4.028-2.447C6.004 3.75 3.984 5.765 3.984 8.25c0 6.618 8.53 11.48 8.53 11.48s8.486-4.862 8.486-11.48Z"
-                />
-              </svg>
-              <span class="text-[11px] font-medium">Favorites</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-tab="watch-later"
-              class="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-zinc-400 transition hover:bg-zinc-800/60 hover:text-zinc-200"
-            >
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.8"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="m17.25 6.75-4.243 2.121a1.5 1.5 0 0 1-1.342 0L7.422 6.75M21 8.25v7.86a2.25 2.25 0 0 1-1.256 2.022l-6.75 3.375a2.25 2.25 0 0 1-1.988 0l-6.75-3.375A2.25 2.25 0 0 1 3 16.11V8.25m18 0a2.25 2.25 0 0 0-1.256-2.022l-6.75-3.375a2.25 2.25 0 0 0-1.988 0l-6.75 3.375A2.25 2.25 0 0 0 3 8.25m18 0-8.54 4.27a1.5 1.5 0 0 1-1.342 0L3 8.25"
-                />
-              </svg>
-              <span class="text-[11px] font-medium">Watch Later</span>
-            </button>
-          </li>
-        </ul>
+<html lang="en" data-theme="dark" data-accent="violet">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0e13">
+  <meta name="description" content="Find a film for your mood, keep your favorite movies and write about how they made you feel.">
+  <title>My Cinema</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg">
+  <link rel="preload" href="/assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/scenes/313369.jpg" as="image">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="#discover" aria-label="My Cinema home"><i data-icon="cinema"></i>My Cinema</a>
+      <nav aria-label="Main">
+        <a href="#discover" aria-current="page"><i data-icon="compass"></i>Discover</a>
+        <a href="#watch-later"><i data-icon="bookmark"></i>Watch Later</a>
+        <a href="#favorites"><i data-icon="heart"></i>Favorites</a>
+        <a href="#watched"><i data-icon="watched"></i>Watched</a>
+        <a href="#journal"><i data-icon="journal"></i>Journal</a>
       </nav>
-
-      <section
-        id="movie-sheet"
-        class="pointer-events-none fixed inset-0 z-40 hidden"
-        aria-label="Movie Journal Bottom Sheet"
-        aria-hidden="true"
-      >
-        <div id="movie-sheet-backdrop" class="absolute inset-0 bg-black/40"></div>
-        <div
-          class="pointer-events-auto absolute inset-x-0 bottom-0 mx-auto flex h-[80vh] w-full max-w-md flex-col rounded-t-3xl border-t border-zinc-700 bg-zinc-900"
-        >
-          <div class="flex justify-center pb-3 pt-4">
-            <span class="h-1.5 w-12 rounded-full bg-zinc-700"></span>
-          </div>
-
-          <div class="flex-1 space-y-5 overflow-y-auto px-5 pb-4">
-            <div class="flex items-center gap-4">
-              <div id="sheet-movie-poster-container" class="h-24 w-16 shrink-0 rounded-lg bg-zinc-800 overflow-hidden">
-                <img id="sheet-movie-poster" src="" alt="Poster" class="h-full w-full object-cover hidden" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <h3 id="sheet-movie-title" class="truncate text-lg font-bold text-zinc-100">Movie Title</h3>
-                <p id="sheet-movie-year" class="mt-1 text-sm font-medium text-zinc-400">Year</p>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <label for="journal-text" class="text-xs font-medium uppercase tracking-[0.14em] text-zinc-500"
-                >My Thoughts / Review</label
-              >
-              <textarea
-                id="journal-text"
-                rows="7"
-                placeholder="Write your thoughts..."
-                class="w-full resize-none rounded-xl bg-zinc-800/50 px-4 py-3 text-sm text-zinc-200 placeholder-zinc-500 outline-none focus:bg-zinc-800"
-              ></textarea>
-            </div>
-
-            <div class="space-y-2">
-              <label for="movie-tags" class="text-xs font-medium uppercase tracking-[0.14em] text-zinc-500"
-                >Custom Tags (comma separated)</label
-              >
-              <input
-                id="movie-tags"
-                type="text"
-                placeholder="e.g. sci-fi, rewatch, masterpiece"
-                class="w-full rounded-xl bg-zinc-800/50 px-4 py-3 text-sm text-zinc-200 placeholder-zinc-500 outline-none focus:bg-zinc-800"
-              />
-            </div>
-          </div>
-
-          <div class="border-t border-zinc-800 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
-            <button
-              id="movie-sheet-save"
-              type="button"
-              class="w-full rounded-xl bg-slate-700 px-4 py-3 text-sm font-semibold text-slate-100 transition hover:bg-slate-600"
-            >
-              Save Journal
-            </button>
-          </div>
+      <div class="tools">
+        <div role="search" class="search">
+          <label for="movie-search"><i data-icon="search"></i><span class="sr">Search movies</span></label>
+          <input id="movie-search" type="search" autocomplete="off" maxlength="160" placeholder="Search movies…">
+          <kbd>/</kbd>
+          <button id="clear-search" aria-label="Clear search" hidden><i data-icon="close"></i></button>
         </div>
-      </section>
-
-      <section
-        id="list-picker"
-        class="fixed inset-0 z-50 hidden items-end justify-center bg-black/40 px-4 pb-28"
-        aria-label="Add Movie To List"
-        aria-hidden="true"
-      >
-        <div class="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-4 shadow-xl">
-          <p class="text-xs font-medium uppercase tracking-[0.16em] text-zinc-500">Add to</p>
-          <p id="list-picker-movie" class="mt-2 truncate text-sm font-semibold text-zinc-100">Selected Movie</p>
-          <div class="mt-4 grid grid-cols-1 gap-2">
-            <button
-              type="button"
-              data-list-type="watched"
-              class="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Watched
-            </button>
-            <button
-              type="button"
-              data-list-type="watch-later"
-              class="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Watch Later
-            </button>
-            <button
-              type="button"
-              data-list-type="favorites"
-              class="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Favorites
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section
-        id="settings-modal"
-        class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 px-5"
-        aria-label="Settings"
-        aria-hidden="true"
-      >
-        <div class="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-4 shadow-xl">
-          <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-zinc-100">Settings</h2>
-            <button
-              id="settings-close"
-              type="button"
-              class="rounded-full p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
-              aria-label="Close settings"
-            >
-              <svg
-                class="h-5 w-5"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="1.8"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M6 18 18 6" />
-              </svg>
-            </button>
-          </div>
-          <div class="space-y-2">
-            <button
-              id="export-backup"
-              type="button"
-              class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Export JSON Backup
-            </button>
-            <button
-              id="import-backup"
-              type="button"
-              class="w-full rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Import Backup
-            </button>
-          </div>
-          <p id="settings-feedback" class="mt-3 text-xs text-zinc-500"></p>
-          <div class="mt-4 border-t border-zinc-800 pt-3">
-            <div class="mb-2 flex items-center gap-2">
-              <svg
-                class="h-4 w-auto"
-                viewBox="0 0 220 82"
-                xmlns="http://www.w3.org/2000/svg"
-                role="img"
-                aria-label="TMDB"
-              >
-                <path d="M0 0h30v82H0z" fill="#90cea1" />
-                <path d="M40 0h30v82H40z" fill="#90cea1" />
-                <path d="M80 0h56a26 26 0 0 1 0 52H80z" fill="#01b4e4" />
-                <path d="M0 58h136a24 24 0 0 1 0 24H0z" fill="#90cea1" />
-                <path d="M152 0h30a38 38 0 0 1 0 76h-30z" fill="#01b4e4" />
-                <path d="M190 0h30v82h-30z" fill="#01b4e4" />
-              </svg>
-              <span class="text-[10px] uppercase tracking-[0.14em] text-zinc-500">API Attribution</span>
-            </div>
-            <p class="text-xs text-zinc-500">
-              This product uses the TMDB API but is not endorsed or certified by TMDB.
-            </p>
-          </div>
-          <input id="backup-file-input" type="file" accept="application/json" class="hidden" />
-        </div>
-      </section>
+        <button class="circle" id="settings-open" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+      </div>
     </div>
-
-    <script src="./db.js"></script>
-    <script src="./app.js"></script>
-    <script>
-      const DB_NAME = "MidnightCinemaDB";
-      const DB_VERSION = 2;
-      const MOVIES_STORE = "movies";
-
-      const searchView = document.getElementById("search-view");
-      const watchedView = document.getElementById("watched-view");
-      const watchLaterView = document.getElementById("watch-later-view");
-      const favoritesView = document.getElementById("favorites-view");
-      const navButtons = document.querySelectorAll("[data-tab]");
-
-      const searchInput = document.getElementById("movie-search");
-      const searchResults = document.getElementById("search-results");
-      const watchedGrid = document.getElementById("watched-grid");
-      const watchLaterGrid = document.getElementById("watch-later-grid");
-      const favoritesGrid = document.getElementById("favorites-grid");
-
-      const movieSheet = document.getElementById("movie-sheet");
-      const movieSheetBackdrop = document.getElementById("movie-sheet-backdrop");
-      const movieSheetTitle = document.getElementById("sheet-movie-title");
-      const movieSheetSave = document.getElementById("movie-sheet-save");
-      const journalText = document.getElementById("journal-text");
-      const movieTags = document.getElementById("movie-tags");
-
-      const listPicker = document.getElementById("list-picker");
-      const listPickerMovie = document.getElementById("list-picker-movie");
-      const listTypeButtons = listPicker.querySelectorAll("[data-list-type]");
-      const settingsOpen = document.getElementById("settings-open");
-      const settingsModal = document.getElementById("settings-modal");
-      const settingsClose = document.getElementById("settings-close");
-      const exportBackupButton = document.getElementById("export-backup");
-      const importBackupButton = document.getElementById("import-backup");
-      const backupFileInput = document.getElementById("backup-file-input");
-      const settingsFeedback = document.getElementById("settings-feedback");
-
-      let selectedMovieForSave = null;
-      let activeTab = "search";
-      let activeMovieEntryId = null;
-
-      const movieCacheById = new Map();
-
-      const openMovieDatabase = () =>
-        new Promise((resolve, reject) => {
-          if (!window.indexedDB) {
-            reject(new Error("IndexedDB is not supported in this browser."));
-            return;
-          }
-
-          const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-          request.onupgradeneeded = () => {
-            const database = request.result;
-
-            if (database.objectStoreNames.contains(MOVIES_STORE)) {
-              database.deleteObjectStore(MOVIES_STORE);
-            }
-
-            const store = database.createObjectStore(MOVIES_STORE, {
-              keyPath: "tmdbId",
-            });
-            store.createIndex("listType", "listType", { unique: false });
-          };
-
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error || new Error("Failed to open database."));
-        });
-
-      const dbPromise = openMovieDatabase();
-
-      const setSettingsFeedback = (message) => {
-        settingsFeedback.textContent = message;
-      };
-
-      const showSettings = () => {
-        settingsModal.classList.remove("hidden");
-        settingsModal.classList.add("flex");
-        settingsModal.setAttribute("aria-hidden", "false");
-        setSettingsFeedback("");
-      };
-
-      const hideSettings = () => {
-        settingsModal.classList.remove("flex");
-        settingsModal.classList.add("hidden");
-        settingsModal.setAttribute("aria-hidden", "true");
-      };
-
-      const escapeHtml = (value) =>
-        String(value)
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;")
-          .replaceAll("'", "&#39;");
-
-      const renderEmptyState = (message) => {
-        searchResults.innerHTML = `<p class="rounded-2xl bg-zinc-800/60 p-4 text-sm text-zinc-500">${message}</p>`;
-      };
-
-      const getMovieByEntryId = async (entryId) => {
-        const database = await dbPromise;
-
-        return new Promise((resolve, reject) => {
-          const transaction = database.transaction(MOVIES_STORE, "readonly");
-          const store = transaction.objectStore(MOVIES_STORE);
-          const request = store.get(Number(entryId));
-
-          request.onsuccess = () => resolve(request.result || null);
-          request.onerror = () => reject(request.error || new Error("Could not read movie."));
-        });
-      };
-
-      const saveMovieToDatabase = async (movie, listType) => {
-        const database = await dbPromise;
-
-        return new Promise((resolve, reject) => {
-          const transaction = database.transaction(MOVIES_STORE, "readwrite");
-          const store = transaction.objectStore(MOVIES_STORE);
-          const saveRequest = store.add({
-            tmdbId: movie.tmdbId,
-            title: movie.title,
-            year: movie.year,
-            posterUrl: movie.posterUrl,
-            listType,
-            journal: "",
-            tags: "",
-            createdAt: Date.now(),
-          });
-
-          saveRequest.onsuccess = () => resolve(saveRequest.result);
-          saveRequest.onerror = () => reject(saveRequest.error || new Error("Failed to save movie."));
-        });
-      };
-
-      const updateMovieNotes = async (entryId, journal, tags) => {
-        const database = await dbPromise;
-
-        return new Promise((resolve, reject) => {
-          const transaction = database.transaction(MOVIES_STORE, "readwrite");
-          const store = transaction.objectStore(MOVIES_STORE);
-          const getRequest = store.get(Number(entryId));
-
-          getRequest.onsuccess = () => {
-            const existingMovie = getRequest.result;
-            if (!existingMovie) {
-              reject(new Error("Movie record not found."));
-              return;
-            }
-
-            const updateRequest = store.put({
-              ...existingMovie,
-              journal,
-              tags,
-              updatedAt: Date.now(),
-            });
-
-            updateRequest.onsuccess = () => resolve(updateRequest.result);
-            updateRequest.onerror = () => reject(updateRequest.error || new Error("Failed to update movie."));
-          };
-
-          getRequest.onerror = () => reject(getRequest.error || new Error("Could not read movie."));
-        });
-      };
-
-      const readAllStores = async () => {
-        const database = await dbPromise;
-        const storeNames = Array.from(database.objectStoreNames);
-
-        const dataByStore = {};
-        await Promise.all(
-          storeNames.map(
-            (storeName) =>
-              new Promise((resolve, reject) => {
-                const transaction = database.transaction(storeName, "readonly");
-                const store = transaction.objectStore(storeName);
-                const request = store.getAll();
-
-                request.onsuccess = () => {
-                  dataByStore[storeName] = request.result || [];
-                  resolve();
-                };
-                request.onerror = () => reject(request.error || new Error(`Could not read store ${storeName}.`));
-              })
-          )
-        );
-
-        return dataByStore;
-      };
-
-      const clearAndImportStores = async (storesPayload) => {
-        const database = await dbPromise;
-        const storeNames = Array.from(database.objectStoreNames);
-
-        await Promise.all(
-          storeNames.map(
-            (storeName) =>
-              new Promise((resolve, reject) => {
-                const incomingRecords = Array.isArray(storesPayload[storeName]) ? storesPayload[storeName] : [];
-                const transaction = database.transaction(storeName, "readwrite");
-                const store = transaction.objectStore(storeName);
-                const clearRequest = store.clear();
-
-                clearRequest.onerror = () => reject(clearRequest.error || new Error(`Could not clear ${storeName}.`));
-                clearRequest.onsuccess = () => {
-                  incomingRecords.forEach((record) => {
-                    store.put(record);
-                  });
-                };
-
-                transaction.oncomplete = () => resolve();
-                transaction.onerror = () => reject(transaction.error || new Error(`Could not import ${storeName}.`));
-              })
-          )
-        );
-      };
-
-      const exportDatabaseBackup = async () => {
-        const stores = await readAllStores();
-        const payload = {
-          dbName: DB_NAME,
-          exportedAt: new Date().toISOString(),
-          stores,
-        };
-
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        const timestamp = new Date().toISOString().replaceAll(":", "-");
-
-        anchor.href = url;
-        anchor.download = `midnight-cinema-backup-${timestamp}.json`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        URL.revokeObjectURL(url);
-      };
-
-      const importDatabaseBackup = async (file) => {
-        const rawText = await file.text();
-        const parsed = JSON.parse(rawText);
-
-        if (!parsed || typeof parsed !== "object") {
-          throw new Error("Invalid backup file.");
-        }
-
-        const storesPayload = parsed.stores || { [MOVIES_STORE]: parsed.movies || [] };
-        await clearAndImportStores(storesPayload);
-
-        movieCacheById.clear();
-        if (typeof window.renderSavedMovies === "function") {
-          await window.renderSavedMovies();
-        }
-      };
-
-      const showListPicker = (movie) => {
-        selectedMovieForSave = movie;
-        listPickerMovie.textContent = movie.title;
-        listPicker.classList.remove("hidden");
-        listPicker.classList.add("flex");
-        listPicker.setAttribute("aria-hidden", "false");
-      };
-
-      const hideListPicker = () => {
-        selectedMovieForSave = null;
-        listPicker.classList.remove("flex");
-        listPicker.classList.add("hidden");
-        listPicker.setAttribute("aria-hidden", "true");
-      };
-
-      const showMovieSheet = (movie) => {
-        activeMovieEntryId = movie.entryId;
-        movieSheetTitle.textContent = movie.title || "Selected movie";
-        journalText.value = movie.journal || "";
-        movieTags.value = movie.tags || "";
-        movieSheet.classList.remove("hidden", "pointer-events-none");
-        movieSheet.setAttribute("aria-hidden", "false");
-      };
-
-      const hideMovieSheet = () => {
-        activeMovieEntryId = null;
-        movieSheet.classList.add("hidden", "pointer-events-none");
-        movieSheet.setAttribute("aria-hidden", "true");
-      };
-
-      const setActiveTab = async (tab) => {
-        activeTab = tab;
-
-        searchView.classList.toggle("hidden", tab !== "search");
-        watchedView.classList.toggle("hidden", tab !== "watched");
-        watchLaterView.classList.toggle("hidden", tab !== "watch-later");
-        favoritesView.classList.toggle("hidden", tab !== "favorites");
-
-        navButtons.forEach((button) => {
-          const isActive = button.dataset.tab === tab;
-          button.classList.toggle("bg-zinc-800/70", isActive);
-          button.classList.toggle("text-slate-100", isActive);
-          button.classList.toggle("text-zinc-400", !isActive);
-          button.classList.toggle("hover:bg-zinc-800/60", !isActive);
-          button.classList.toggle("hover:text-zinc-200", !isActive);
-          button.setAttribute("aria-current", isActive ? "page" : "false");
-        });
-      };
-
-      const handleGridTap = async (event) => {
-        const tile = event.target.closest("[data-entry-id]");
-        if (!tile) {
-          return;
-        }
-
-        const entryId = tile.dataset.entryId;
-        try {
-          const cachedMovie = movieCacheById.get(entryId);
-          const movie = cachedMovie || (await getMovieByEntryId(entryId));
-          if (!movie) {
-            return;
-          }
-
-          movieCacheById.set(String(movie.tmdbId), movie);
-          showMovieSheet(movie);
-        } catch (error) {
-          renderEmptyState("Could not open movie details.");
-        }
-      };
-
-      watchedGrid.addEventListener("click", handleGridTap);
-      watchLaterGrid.addEventListener("click", handleGridTap);
-
-      movieSheetBackdrop.addEventListener("click", hideMovieSheet);
-
-      movieSheetSave.addEventListener("click", async () => {
-        if (!activeMovieEntryId) {
-          hideMovieSheet();
-          return;
-        }
-
-        try {
-          await updateMovieNotes(activeMovieEntryId, journalText.value.trim(), movieTags.value.trim());
-          const updatedMovie = await getMovieByEntryId(activeMovieEntryId);
-          if (updatedMovie) {
-            movieCacheById.set(String(updatedMovie.tmdbId), updatedMovie);
-          }
-          hideMovieSheet();
-        } catch (error) {
-          movieSheetTitle.textContent = "Could not save notes. Try again.";
-        }
-      });
-
-      navButtons.forEach((button) => {
-        button.addEventListener("click", async () => {
-          const tab = button.dataset.tab;
-          if (!tab || tab === activeTab) {
-            return;
-          }
-
-          await setActiveTab(tab);
-        });
-      });
-
-      settingsOpen.addEventListener("click", showSettings);
-      settingsClose.addEventListener("click", hideSettings);
-      settingsModal.addEventListener("click", (event) => {
-        if (event.target === settingsModal) {
-          hideSettings();
-        }
-      });
-
-      exportBackupButton.addEventListener("click", async () => {
-        try {
-          await exportDatabaseBackup();
-          setSettingsFeedback("Backup exported successfully.");
-        } catch (error) {
-          setSettingsFeedback("Could not export backup.");
-        }
-      });
-
-      importBackupButton.addEventListener("click", () => {
-        backupFileInput.click();
-      });
-
-      backupFileInput.addEventListener("change", async () => {
-        const [file] = backupFileInput.files || [];
-        if (!file) {
-          return;
-        }
-
-        try {
-          await importDatabaseBackup(file);
-          setSettingsFeedback("Backup imported successfully.");
-          hideSettings();
-        } catch (error) {
-          setSettingsFeedback("Could not import backup file.");
-        } finally {
-          backupFileInput.value = "";
-        }
-      });
-
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", async () => {
-          try {
-            await navigator.serviceWorker.register("./sw.js");
-          } catch (error) {
-            console.error("Service worker registration failed", error);
-          }
-        });
-      }
-    </script>
-  </body>
+  </header>
+
+  <main class="wrap">
+    <noscript>Enable JavaScript to use My Cinema.</noscript>
+    <div class="notice" id="connection" role="alert" hidden>
+      <span>Library disconnected. Run the local server to save movies and read your journal.</span>
+      <button id="reconnect" class="soft">Reconnect</button>
+    </div>
+    <div class="notice" id="migration" hidden>
+      <span id="migration-message"></span>
+      <button id="migrate" class="primary">Import movies</button>
+      <button id="dismiss" class="circle" aria-label="Dismiss"><i data-icon="close"></i></button>
+    </div>
+    <section id="hero" aria-label="Movie spotlight" aria-roledescription="carousel" hidden></section>
+    <section class="collection" aria-labelledby="heading">
+      <div class="section-heading">
+        <h1 id="heading">Explore by mood</h1>
+        <div class="controls">
+          <button id="manual" class="soft" hidden><i data-icon="plus"></i>Add movie</button>
+          <button id="filters" class="subtle"><i data-icon="filter"></i>Filters<span id="filter-count" hidden></span></button>
+          <label class="subtle sort-wrap">
+            <i data-icon="sort"></i><span id="sort-label">Recommended</span><i data-icon="down"></i>
+            <select aria-label="Sort movies" id="sort-by">
+              <option value="default">Recommended</option>
+              <option value="rating">Top rated</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="title">Title A–Z</option>
+              <option value="personal">My rating</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div id="moods" aria-label="Filter by mood" role="group"></div>
+      <div id="search-status" role="status" hidden></div>
+      <div id="grid" class="grid"></div>
+      <button id="show-more" class="soft" hidden>Show more<i data-icon="down"></i></button>
+    </section>
+  </main>
+
+  <dialog id="filter-dialog" aria-labelledby="filter-title">
+    <form id="filter-form">
+      <div class="dialog-title">
+        <h2 id="filter-title">Filters</h2>
+        <button type="button" class="circle" data-close aria-label="Close filters"><i data-icon="close"></i></button>
+      </div>
+      <div class="fields">
+        <label>Genre<select id="genre-filter" name="genre"><option value="">All genres</option></select></label>
+        <label>Language<select id="language-filter" name="language"><option value="">All languages</option></select></label>
+      </div>
+      <label>Minimum release year<input type="number" name="year" id="min-year" min="1880" max="2100" placeholder="Any year"></label>
+      <label class="check-row"><input type="checkbox" name="indian">Indian languages only</label>
+      <label class="check-row"><input type="checkbox" name="recent">New releases (last 60 days)</label>
+      <p class="hint" id="filter-hint"></p>
+      <div class="dialog-actions">
+        <button type="reset" class="soft">Reset</button>
+        <button class="primary">Apply filters</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="movie-dialog" aria-labelledby="movie-title">
+    <form id="movie-form">
+      <button class="circle corner" type="button" data-close aria-label="Close movie"><i data-icon="close"></i></button>
+      <div id="movie-summary"></div>
+      <div id="manual-fields" hidden>
+        <h2 id="manual-title">Add a movie</h2>
+        <div class="fields">
+          <label>Movie title<input id="new-title" maxlength="200" required placeholder="Movie name"></label>
+          <label>Year (optional)<input id="new-year" type="number" min="1880" max="2100" placeholder="Year"></label>
+        </div>
+      </div>
+      <div class="list-buttons" aria-label="Save to lists" role="group"></div>
+      <div class="journal-heading">
+        <h3>My journal</h3>
+        <div id="rating" role="group" aria-label="My rating out of five"></div>
+      </div>
+      <p class="prompt">How did it make you feel?</p>
+      <div id="feelings" role="group" aria-label="My feeling"></div>
+      <label class="sr" for="journal-text">My thoughts</label>
+      <textarea id="journal-text" rows="4" placeholder="Write your thoughts, a favorite scene, or a line that stayed with you…" maxlength="200002"></textarea>
+      <label class="sr" for="movie-tags">Tags, separated by commas</label>
+      <input id="movie-tags" placeholder="Tags, separated by commas" maxlength="4096">
+      <p class="feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button id="delete-movie" type="button" class="circle danger" aria-label="Delete movie" title="Delete movie"><i data-icon="trash"></i></button>
+        <button id="share" type="button" class="soft"><i data-icon="share"></i>Share</button>
+        <button id="save" class="primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div>
+      <div class="dialog-title">
+        <h2 id="settings-title">Settings</h2>
+        <button class="circle" data-close aria-label="Close settings"><i data-icon="close"></i></button>
+      </div>
+      <h3>Appearance</h3>
+      <div class="choice" aria-label="Theme" role="group">
+        <button data-theme="dark"><i data-icon="moon"></i>Dark</button>
+        <button data-theme="light"><i data-icon="sun"></i>Light</button>
+        <button data-theme="system"><i data-icon="system"></i>System</button>
+      </div>
+      <div class="preference">Accent color
+        <div id="accents" role="group" aria-label="Accent color">
+          <button data-accent="violet" aria-label="Violet" title="Violet"></button>
+          <button data-accent="mint" aria-label="Mint" title="Mint"></button>
+          <button data-accent="peach" aria-label="Peach" title="Peach"></button>
+          <button data-accent="rose" aria-label="Rose" title="Rose"></button>
+        </div>
+      </div>
+      <label class="preference">Compact posters<input id="compact" type="checkbox" role="switch"></label>
+      <hr>
+      <h3>Library &amp; backups</h3>
+      <p class="hint" id="library-info"></p>
+      <div class="backup-buttons">
+        <button id="export" class="soft"><i data-icon="download"></i>Export JSON</button>
+        <button id="import" class="soft"><i data-icon="upload"></i>Import JSON</button>
+      </div>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
+      <p class="hint">Imports add missing movies without replacing existing entries. Backups from the previous version work too.</p>
+      <button id="legacy" class="text-button" hidden></button>
+      <p class="feedback" role="status"></p>
+      <hr>
+      <p class="credits"><strong>TMDB</strong> This product uses the TMDB API but is not endorsed or certified by TMDB. <span id="provider"></span></p>
+    </div>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="soft">Cancel</button>
+        <button value="confirm" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <div>
+      <div class="dialog-title"><h2 id="share-title">Share thoughts</h2>
+        <button class="circle" data-close aria-label="Close share"><i data-icon="close"></i></button>
+      </div>
+      <textarea aria-label="Review to share" readonly rows="7"></textarea>
+      <p class="feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button id="copy" class="soft"><i data-icon="copy"></i>Copy text</button>
+        <button id="native-share" class="primary"><i data-icon="share"></i>Share…</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
 </html>

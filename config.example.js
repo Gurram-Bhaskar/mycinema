@@ -1,2 +1,3 @@
-// Copy this file to config.js and paste your TMDB v3 API key.
-const TMDB_API_KEY = "YOUR_TMDB_V3_API_KEY";
+// Optional. Copy to config.js and use a TMDB API read access token or v3 key.
+// Only the local Python server reads this file. Restart it after changing the key.
+const TMDB_API_KEY = "YOUR_TMDB_CREDENTIAL";
