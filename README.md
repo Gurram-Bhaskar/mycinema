@@ -2,7 +2,7 @@
 
 A personal movie library and journal for remembering **what you watched and how it made you feel**. Pick a movie by mood, save it for later, and keep your thoughts in a local SQLite database.
 
-**[Setup guide](./SETUP.md)** · [Import an old library](./SETUP.md#import-your-old-library) · [Back up your data](./SETUP.md#backups-and-recovery)
+**[Setup guide](./SETUP.md)** · [Import an old library](./SETUP.md#import-your-old-library) · [Back up your data](./SETUP.md#backups-and-recovery) · [Implementation roadmap](./ROADMAP.md)
 
 ![My Cinema in dark mode, with La La Land in the spotlight and movies organized by mood](./assets/preview.jpg)
 
