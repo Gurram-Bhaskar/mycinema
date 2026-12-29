@@ -2,7 +2,7 @@
 
 [Project overview](./README.md) · [Setup and recovery](./SETUP.md)
 
-**Phases 1–4 are complete.** The app now includes [automatic backups and recovery](./SETUP.md#backups-and-recovery), collections, individual viewings, [local recommendations](./README.md#how-recommendations-work) and [Year in Cinema](./README.md#year-in-cinema). Phase 5 is skipped. Phase 6 is implemented and tested locally; production verification is pending.
+**Phases 1–4 and 6 are live.** The app includes [automatic backups and recovery](./SETUP.md#backups-and-recovery), collections, individual viewings, [local recommendations](./README.md#how-recommendations-work), [Year in Cinema](./README.md#year-in-cinema) and [optional cloud sync](./SETUP.md#online-setup-and-sync). Phase 5 is skipped.
 
 Unchecked tasks are planned work.
 
@@ -17,7 +17,7 @@ Estimates are working days for one developer, including tests. They are planning
 | 3. Recommendations based on feelings | Medium | 2 | Complete |
 | 4. Year in Cinema | Medium | Dated viewings from 2 | Complete |
 | 5. Shareable review cards | Low | Existing share preview | Skipped |
-| 6. Optional cross-device sync | High | 1, stable record IDs from 2 and a hosted service | Live check pending |
+| 6. Optional cross-device sync | High | 1, stable record IDs from 2 and a hosted service | Complete |
 
 
 ## 1. Automatic backups and recovery
@@ -83,7 +83,7 @@ Estimates are working days for one developer, including tests. They are planning
 
 ## Next pull request and release checks
 
-Run the [production checks](./SETUP.md#production-checks) on the intended Netlify site. Keep Phase 5 deferred.
+The [live site](https://benevolent-cascaron-c4e5fb.netlify.app/) passed title search, language and genre discovery, device pairing, sync, duplicate request handling, revocation and cloud deletion checks with synthetic data. Repeat the [production checks](./SETUP.md#production-checks) after deployment changes.
 
 For every release:
 
