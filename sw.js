@@ -1,5 +1,5 @@
 // Cache the UI and local artwork, never the private API or review data.
-const current = "my-cinema-v6";
+const current = "my-cinema-v7";
 const shell = ["/", "/index.html", "/style.css", "/app.js", "/db.js", "/icons.js", "/catalog.json",
   "/recommendations.mjs", "/year.mjs", "/browser-library.mjs", "/sync-core.mjs", "/sync.mjs", "/assets/dm-sans.woff2", "/assets/scenes/313369.jpg", "/manifest.json", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 self.addEventListener("install", event => event.waitUntil((async () => {

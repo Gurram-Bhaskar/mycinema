@@ -14,7 +14,7 @@ const describe = (value) =>
 async function request(session, action, fields = {}) {
   const headers = { "Content-Type": "application/json" };
   if (session.token) headers.Authorization = "Bearer " + session.token;
-  const response = await fetch(session.origin + "/api/sync", {
+  const response = await fetch(session.origin + "/.netlify/functions/sync", {
     method: "POST",
     headers,
     cache: "no-store",

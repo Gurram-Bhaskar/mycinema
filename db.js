@@ -13,7 +13,8 @@ export async function api(path, method = "GET", body, signal) {
 async function serverApi(path, method, body, signal) {
   let response;
   try {
-    response = await fetch("/api/" + path, {
+    const prefix = localHost ? "/api/" : "/.netlify/functions/";
+    response = await fetch(prefix + path, {
       method, signal, cache: "no-store",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,

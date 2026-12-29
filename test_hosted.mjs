@@ -19,7 +19,7 @@ test("hosted API: pairing, conditional updates, retry, CORS and account deletion
     setEnvironmentContext({ siteID: "test", token, apiURL: "http://127.0.0.1:" + port });
     async function send(body, session, status = 200) {
       const response = await sync(
-        new Request("https://example.org/api/sync", {
+        new Request("https://example.org/.netlify/functions/sync", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
