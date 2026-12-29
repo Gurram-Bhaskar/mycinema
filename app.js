@@ -1,5 +1,8 @@
-import { api, downloadBackup, readLegacy } from "./db.js";
+import { api, downloadBackup, readLegacy, localHost } from "./db.js";
+import { setupSync } from "./sync.mjs";
 import { icon } from "./icons.js";
+import { recommend, viewOrder } from "./recommendations.mjs";
+import { summarizeYear } from "./year.mjs";
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -8,7 +11,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c =>
 const normalize = text => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const year = movie => movie.date?.slice(0, 4) || "";
 const hasJournal = movie => !!(movie.journal || movie.rating || movie.feeling || movie.tags);
-const hasEntry = movie => movie.watchLater || movie.favorite || movie.watched || hasJournal(movie);
+const hasEntry = movie => movie.kept || movie.collectionIds?.length || movie.watchLater || movie.favorite || movie.watched || hasJournal(movie);
 const grid = $("#grid");
 const search = $("#movie-search");
 const sort = $("#sort-by");
@@ -17,13 +20,13 @@ const movieDialog = $("#movie-dialog");
 const movieForm = $("#movie-form");
 const settings = $("#settings");
 const hero = $("#hero");
-const localHost = ["localhost", "127.0.0.1"].includes(new URL(document.baseURI).hostname);
-const localMessage = "Open the local app to save movies and journal entries.";
+const localMessage = "Library unavailable. Check storage permissions and reconnect.";
 const lists = {
   "watch-later": ["watchLater", "bookmark", "Watch Later"],
   favorites: ["favorite", "heart", "Favorites"],
   watched: ["watched", "watched", "Watched"],
   journal: ["journal", "journal", "Journal"],
+  collections: ["collectionIds", "folder", "Collections"],
 };
 const moods = {
   "All moods": "grid", "Feel-good": "smile", "Romantic": "heart", "Thrilling": "bolt",
@@ -40,6 +43,9 @@ const spotlight = [
 
 const catalog = new Map();
 const saved = new Map();
+let collections = [], activeCollection = "";
+const displayDay = day => day ? new Date(day + "T12:00:00").toLocaleDateString(undefined,
+  { month: "short", day: "numeric", year: "numeric" }) : "Date unknown";
 let tab = "discover", mood = "All moods", slide = 0, limit = 24;
 let prefs = { theme: "dark", accent: "violet", compact: false };
 let connected = false, tmdb = false, legacy = [];
@@ -141,24 +147,31 @@ function card(movie) {
 }
 
 function journalCard(movie) {
-  const date = new Date(movie.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const date = movie.entryId ? displayDay(movie.watchedOn) : "Movie notes";
   return `<article class="journal-card">
-    <button data-open="${movie.id}">${poster(movie)}
+    <button data-open="${movie.id}" data-entry="${movie.entryId}">${poster(movie)}
       <span class="entry">
-        <small>${date}</small>
+        <small>${date}${movie.entryId && !movie.watchedOn ? ' · <span class="date-link">Add date</span>' : ""}</small>
         <strong>${esc(movie.title)} ${year(movie) ? `<small>(${year(movie)})</small>` : ""}</strong>
         <span class="review-meta"><span>${"★".repeat(movie.rating)}</span>${esc(movie.feeling)}</span>
         <span class="thoughts">${esc(movie.journal)}</span>
         <small>${esc(movie.tags)}</small>
       </span>
     </button>
-    <button class="circle" data-share="${movie.id}" aria-label="Share thoughts on ${esc(movie.title)}">${icon("share")}</button>
+    <button class="circle" data-share="${movie.id}" data-entry="${movie.entryId}" aria-label="Share thoughts on ${esc(movie.title)}">${icon("share")}</button>
   </article>`;
 }
 
 function libraryEntries() {
   if (discovery()) return [...saved.values()];
-  return [...saved.values()].filter(movie => tab === "journal" ? hasJournal(movie) : movie[lists[tab][0]])
+  if (tab === "journal") {
+    return [...saved.values()].flatMap(movie => [
+      ...movie.viewings.map(v => ({ ...movie, ...v, id: movie.id, entryId: v.id })),
+      ...(hasJournal(movie) ? [{ ...movie, watchedOn: "", entryId: "" }] : []),
+    ]).sort((a, b) => b.watchedOn.localeCompare(a.watchedOn) || b.updatedAt - a.updatedAt);
+  }
+  return [...saved.values()].filter(movie => tab === "collections"
+    ? !activeCollection || movie.collectionIds.includes(activeCollection) : movie[lists[tab][0]])
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
@@ -175,9 +188,94 @@ function matches(movie) {
   return true;
 }
 
+let watchYear = String(new Date().getFullYear());
+let breakdown = "all";
+let choices = [];
+
+function yearTimeline(entries) {
+  const current = new Date().getFullYear();
+  const years = new Set([watchYear, ...Array.from({length: 5}, (_, n) => String(current - n))]);
+  for (const entry of entries) if (entry.watchedOn) years.add(entry.watchedOn.slice(0, 4));
+  $("#watch-year").replaceChildren(...[...years].sort().reverse().map(y => new Option(y, y)));
+  $("#watch-year").value = watchYear;
+  const stats = summarizeYear(entries, watchYear);
+  const total = stats.dated.length;
+  choices = [];
+  function choice(key, label, rows, content) {
+    const index = choices.push({ key, label, rows }) - 1;
+    return `<button data-summary="${index}" aria-pressed="${breakdown === key}" ${rows.length ? "" : "disabled"}>${content}</button>`;
+  }
+  function metric(key, label, rows, value = rows.length, detail = "") {
+    return choice(key, label, rows, `<span>${label}</span><strong>${value}</strong><small>${detail}</small>`);
+  }
+  function chart(title, groups) {
+    return `<div><h3>${title}</h3>${groups.slice(0, 4).map(([name, rows]) =>
+      choice(title + ":" + name, name, rows, `<span>${esc(name)}</span>
+        <meter aria-label="${esc(name)}" min="0" max="${total}" value="${rows.length}"></meter>
+        <b>${rows.length}</b>`)).join("") || '<small>None recorded</small>'}</div>`;
+  }
+  const time = stats.minutes;
+  $("#year-summary").innerHTML = total ? `
+    <div class="year-stats">
+      ${metric("dated", "Viewings", stats.dated)}
+      ${metric("first", "Unique films", stats.first, stats.first.length, "First watch this year")}
+      ${metric("repeats", "Rewatches", stats.repeats)}
+      ${metric("rated", "Avg. rating", stats.rated, stats.average ? stats.average.toFixed(1) + " / 5" : "—", stats.rated.length + " rated")}
+      ${metric("timed", "Watch time", stats.timed, time ? Math.floor(time / 60) + "h " + time % 60 + "m" : "—", stats.timed.length + " known runtimes")}
+    </div>
+    <div class="year-charts">${chart("Top feelings", stats.feelings)}${chart("Top genres", stats.genres)}</div>
+    <p class="hint">Counts by viewing. Select a total or bar to see its entries below.</p>`
+    : `<p class="hint">No viewings dated ${watchYear}. Log a viewing or add a date to a past watch.</p>`;
+  const tabs = [
+    choice("all", "All entries", entries, "All entries"),
+    choice("dated", "Viewings", stats.dated, watchYear + " · " + total),
+    choice("undated", "Undated", stats.undated, "Undated · " + stats.undated.length),
+    choice("notes", "Movie notes", stats.notes, "Movie notes · " + stats.notes.length),
+  ];
+  const selected = choices.find(c => c.key === breakdown);
+  if (!selected || (!selected.rows.length && !["all", "dated"].includes(breakdown))) {
+    breakdown = "all";
+    return yearTimeline(entries);
+  }
+  const detail = ["all","dated","undated","notes"].includes(breakdown) ? "" :
+    `<strong>${watchYear} · ${esc(selected.label)} (${selected.rows.length})</strong>`;
+  $("#timeline-controls").innerHTML = tabs.join("") + detail;
+  const included = new Set(selected.rows);
+  return entries.filter(entry => included.has(entry));
+}
+
+function expandYear(expanded) {
+  $("#year-summary").hidden = !expanded;
+  $("#toggle-year").setAttribute("aria-expanded", expanded);
+}
+$("#toggle-year").onclick = () => expandYear($("#year-summary").hidden);
+
+function selectSummary(key) {
+  breakdown = key;
+  limit = 24;
+  filters = {};
+  search.value = "";
+  renderGrid();
+}
+$("#watch-year").onchange = event => {
+  watchYear = event.target.value;
+  expandYear(true);
+  selectSummary("dated");
+};
+for (const section of [$("#year-summary"), $("#timeline-controls")]) {
+  section.onclick = event => {
+    const button = event.target.closest("[data-summary]");
+    if (!button) return;
+    selectSummary(choices[button.dataset.summary].key);
+    $("#timeline-controls").scrollIntoView({ block: "start" });
+    section.querySelector(`[data-summary="${button.dataset.summary}"]`)?.focus({ preventScroll: true });
+  };
+}
+
 function filteredMovies() {
   const q = normalize(query());
   let local = discovery() ? [...catalog.values()] : libraryEntries();
+  if (tab === "journal") local = yearTimeline(local);
   if (q) {
     if (discovery()) local.push(...saved.values());
     local = local.filter(movie => normalize([movie.title, movie.director, ...(discovery() ? [] :
@@ -189,12 +287,13 @@ function filteredMovies() {
     const key = normalize(movie.title) + "|" + year(movie);
     if (titles.has(key) && movie.id.startsWith("tt") && !saved.has(movie.id)) continue;
     titles.add(key);
-    unique.set(movie.id, saved.get(movie.id) || catalog.get(movie.id) || movie);
+    if (tab === "journal") unique.set(movie.id + ":" + movie.entryId, movie);
+    else unique.set(movie.id, saved.get(movie.id) || catalog.get(movie.id) || movie);
   }
   const movies = [...unique.values()].filter(matches);
   const by = {
     rating: (a,b) => (b.score || 0) - (a.score || 0),
-    personal: (a,b) => (b.rating || 0) - (a.rating || 0),
+    personal: (a,b) => personalRating(b) - personalRating(a),
     newest: (a,b) => b.date.localeCompare(a.date),
     oldest: (a,b) => (a.date || "9999").localeCompare(b.date || "9999"),
     title: (a,b) => a.title.localeCompare(b.title),
@@ -204,17 +303,24 @@ function filteredMovies() {
   return movies;
 }
 
+function personalRating(movie) {
+  if (tab === "journal") return movie.rating;
+  return movie.viewings?.find(v => v.rating)?.rating || movie.rating || 0;
+}
+
 function emptyView() {
   if (loading) return "";
   if (query() || Object.keys(filters).length || (discovery() && mood !== "All moods")) {
     return `<div class="empty">${icon("search")}<h2>No matches</h2><p>Try another title or clear your filters.</p>
       <button class="soft" data-reset>Clear search &amp; filters</button></div>`;
   }
+  if (tab === "journal" && breakdown === "dated") return "";
   const texts = {
     "watch-later": ["What’s next?", "Tap the bookmark on any movie to save it here."],
     favorites: ["Keep your favorites close", "Tap the heart on a movie you love to add it here."],
     watched: ["Your watch history", "Open a movie and mark it as watched to keep track."],
     journal: ["Your movie journal", "Open a movie to rate it, capture a feeling or write your thoughts."],
+    collections: ["Your collection is empty", "Open a movie, expand Collections and choose where to keep it."],
   };
   if (discovery()) return "";
   const [title, description] = texts[tab];
@@ -222,13 +328,42 @@ function emptyView() {
     <a class="primary" href="#discover">${icon("compass")}Discover movies</a></div>`;
 }
 
+function renderPicks(browsing) {
+  $("#for-you").hidden = !browsing;
+  const show = browsing && $("#for-you").getAttribute("aria-expanded") === "true";
+  $("#picks").hidden = !show;
+  if (!show) return new Set();
+  const picks = recommend([...catalog.values()].filter(matches), saved.values(), mood);
+  $("#pick-heading").textContent = picks.some(p => p.rank) ? "For you" : "Mood picks";
+  $("#pick-row").innerHTML = picks.length ? picks.map(({ movie, reason }) => `
+    <button class="pick" data-open="${movie.id}">${poster(movie)}
+      <span><strong>${esc(movie.title)}</strong><small>${esc(reason)}</small></span>
+    </button>`).join("") : '<p class="hint">No unwatched catalog picks match. Try another mood or change your filters.</p>';
+  return new Set(picks.map(p => p.movie.id));
+}
+
+$("#for-you").onclick = event => {
+  const button = event.currentTarget;
+  button.setAttribute("aria-expanded", button.getAttribute("aria-expanded") !== "true");
+  renderGrid();
+};
+
 function renderGrid() {
+  $("#year-panel").hidden = $("#timeline-controls").hidden = tab !== "journal";
   const browsing = discovery() && !query();
-  const movies = filteredMovies();
+  const picks = renderPicks(browsing);
+  const movies = filteredMovies().filter(m => !picks.has(m.id));
   results.clear();
   for (const movie of movies) results.set(movie.id, movie);
   $("#heading").textContent = discovery() ? (browsing ? "Explore by mood" : "Search results") : lists[tab][2];
   $("#moods").hidden = !browsing;
+  $("#collection-controls").hidden = tab !== "collections";
+  if (tab === "collections") {
+    $("#collection-select").replaceChildren(new Option("All saved movies", ""),
+      ...collections.map(c => new Option(c.name, c.id)));
+    $("#collection-select").value = activeCollection;
+    $("#edit-collection").hidden = !activeCollection;
+  }
   $$("#moods button").forEach(btn => btn.setAttribute("aria-pressed", btn.dataset.mood === mood));
   $("#manual").hidden = browsing;
   $("#filter-count").textContent = Object.keys(filters).length;
@@ -241,7 +376,7 @@ function renderGrid() {
     query() ? `${movies.length} ${movies.length === 1 ? "match" : "matches"}` : "";
   status.hidden = !status.textContent;
   grid.classList.toggle("entries", tab === "journal");
-  grid.innerHTML = movies.length ? movies.slice(0, limit).map(tab === "journal" ? journalCard : card).join("") : emptyView();
+  grid.innerHTML = movies.length ? movies.slice(0, limit).map(tab === "journal" ? journalCard : card).join("") : picks.size ? "" : emptyView();
   $("#show-more").hidden = movies.length <= limit;
 }
 
@@ -275,6 +410,7 @@ function refresh() {
 }
 
 function navigate() {
+  breakdown = "all";
   const target = location.hash.slice(1);
   tab = Object.hasOwn(lists, target) ? target : "discover";
   for (const link of $$("nav a")) {
@@ -282,7 +418,7 @@ function navigate() {
     else link.removeAttribute("aria-current");
   }
   document.title = (discovery() ? "Discover" : lists[tab][2]) + " · My Cinema";
-  sort.options[0].textContent = discovery() ? "Recommended" : "Recently updated";
+  sort.options[0].textContent = discovery() ? "Recommended" : tab === "journal" ? "Viewing date" : "Recently updated";
   sort.value = "default";
   search.placeholder = discovery() ? "Search movies…" : tab === "journal" ? "Search journal…" : "Search this list…";
   resetView();
@@ -301,6 +437,7 @@ $$("nav a, .brand").forEach(link => link.addEventListener("click", () => {
   if (link.hash === location.hash) navigate();
 }));
 search.addEventListener("input", () => {
+  if (tab === "journal" && query()) expandYear(false);
   refresh();
   window.scrollTo(0, 0);
 });
@@ -356,7 +493,8 @@ filterForm.onsubmit = event => {
 
 function withMetadata(movie) {
   const film = catalog.get(movie.id);
-  return film ? { ...movie, ...film } : movie;
+  return { ...movie, ...film, viewings: (movie.viewings || []).slice().sort(viewOrder),
+    collectionIds: movie.collectionIds || [] };
 }
 
 let writing = false;
@@ -407,8 +545,14 @@ $("main").addEventListener("click", event => {
     $$("#hero button").find(el => el.getAttribute("aria-label") === label)?.focus({ preventScroll: true });
   } else if (quick) quickSave(button);
   else if (reset !== undefined) resetView();
-  else if (open) openMovie(saved.get(open) || results.get(open) || catalog.get(open));
-  else if (share) shareReview(saved.get(share));
+  else if (open) {
+    openMovie(saved.get(open) || results.get(open) || catalog.get(open), button.dataset.entry);
+    if (event.target.closest(".date-link")) $("#watched-on").focus();
+  }
+  else if (share) {
+    const movie = saved.get(share);
+    shareReview({ ...movie, ...movie.viewings.find(v => v.id === button.dataset.entry) });
+  }
 });
 
 let touchX;
@@ -420,17 +564,89 @@ hero.addEventListener("touchend", e => {
   renderHero();
 });
 
-let draft, initialDraft;
-const feelings = ["Happy", "Moved", "Inspired", "Excited", "In love", "Sad", "Amazed", "Thoughtful", "Disappointed", "Confused"];
+let draft, initialDraft, editing;
+const collectionDialog = $("#collection-dialog");
+let managedId;
+
+function renderMembership() {
+  $("#membership-count").textContent = draft.collectionIds.length || "";
+  $("#membership-options").innerHTML = collections.map(c => `
+    <div><label><input type="checkbox" value="${c.id}" ${draft.collectionIds.includes(c.id) ? "checked" : ""}>
+    ${esc(c.name)}</label><button type="button" data-manage="${c.id}" class="text-button">Manage</button></div>`).join("");
+}
+
+$("#membership-options").onchange = () => {
+  draft.collectionIds = $$("#membership-options :checked").map(el => el.value).sort();
+  $("#membership-count").textContent = draft.collectionIds.length || "";
+  updateDraft();
+};
+$("#membership-options").onclick = event => {
+  if (event.target.dataset.manage) manageCollection(event.target.dataset.manage);
+};
+$("#collection-select").onchange = event => {
+  activeCollection = event.target.value;
+  resetView();
+};
+$("#edit-collection").onclick = () => manageCollection(activeCollection);
+$$("[data-new-collection]").forEach(btn => btn.onclick = () => manageCollection());
+function manageCollection(id) {
+  managedId = id;
+  $("#collection-title").textContent = id ? "Manage collection" : "New collection";
+  $("#collection-name").value = collections.find(c => c.id === id)?.name || "";
+  $("#save-collection").textContent = id ? "Rename" : "Create";
+  $("#delete-collection").hidden = !id;
+  feedback(collectionDialog);
+  collectionDialog.showModal();
+}
+async function changeCollection(remove) {
+  if (!connected) return feedback(collectionDialog, localMessage);
+  if (remove && !await confirmAction("Delete collection?", "The movies and their journal entries will stay in your library.", "Delete")) return;
+  const id = managedId;
+  const name = $("#collection-name").value.trim();
+  try {
+    $("#collection-form").inert = true;
+    const group = await api("collections", remove ? "DELETE" : id ? "PUT" : "POST", { id, name });
+    collections = collections.filter(c => c.id !== group.id);
+    if (!remove) collections.push(group);
+    collections.sort((a,b) => a.name.localeCompare(b.name));
+    if (remove) {
+      for (const movie of saved.values()) movie.collectionIds = movie.collectionIds.filter(key => key !== id);
+      if (activeCollection === id) activeCollection = "";
+    }
+    if (movieDialog.open) {
+      if (!id) draft.collectionIds.push(group.id);
+      if (remove) draft.collectionIds = draft.collectionIds.filter(key => key !== id);
+      renderMembership();
+      updateDraft();
+    } else if (!remove) activeCollection = group.id;
+    collectionDialog.close();
+    renderGrid();
+  } catch (error) {
+    feedback(collectionDialog, error.message);
+  } finally {
+    $("#collection-form").inert = false;
+  }
+}
+$("#collection-form").onsubmit = event => {
+  event.preventDefault();
+  changeCollection(false);
+};
+$("#delete-collection").onclick = () => changeCollection(true);
+const feelings = ["Happy", "Moved", "Inspired", "Excited", "In love", "Sad", "Amazed", "Thoughtful", "Amused", "Disappointed", "Confused"];
 const journal = $("#journal-text");
 const tags = $("#movie-tags");
 $("#manual").onclick = () => {
-  const list = discovery() || tab === "journal" ? "watchLater" : lists[tab][0];
-  openMovie({ id: "manual-" + crypto.randomUUID(), title: query(), [list]: true, date: "" });
+  const movie = { id: "manual-" + crypto.randomUUID(), title: query(), date: "" };
+  if (tab === "collections" && activeCollection) movie.collectionIds = [activeCollection];
+  else if (tab === "favorites") movie.favorite = true;
+  else if (tab !== "watched" && tab !== "journal") movie.watchLater = true;
+  openMovie(movie);
+  if (tab === "watched" || tab === "journal") logViewing();
 };
 
-function openMovie(movie) {
-  draft = { feeling: "", rating: 0, favorite: false, watched: false, watchLater: false, ...movie };
+function openMovie(movie, entryId) {
+  draft = { feeling: "", rating: 0, favorite: false, watched: false, watchLater: false,
+    ...structuredClone(withMetadata(movie)) };
   const manual = draft.id.startsWith("manual-");
   movieDialog.setAttribute("aria-labelledby", manual ? "manual-title" : "movie-title");
   $("#manual-fields").hidden = !manual;
@@ -450,8 +666,8 @@ function openMovie(movie) {
     </div>
     ${draft.overview ? `<p class="overview collapsed" id="plot">${esc(draft.overview)}</p>
       <button type="button" id="overview-toggle" class="text-button" aria-controls="plot" aria-expanded="false">Read more</button>` : ""}`;
-  journal.value = draft.journal || "";
-  tags.value = draft.tags || "";
+  $("#membership").open = false;
+  renderMembership();
   $("#delete-movie").hidden = !draft.updatedAt;
   $("#save").textContent = draft.updatedAt ? "Save changes" : "Save movie";
   feedback(movieDialog);
@@ -461,7 +677,7 @@ function openMovie(movie) {
     `<button type="button" data-stars="${n}" title="${n}/5 · tap again to clear" aria-label="${n} out of 5">${icon("star")}</button>`).join("");
   $("#feelings").innerHTML = feelings.map(name =>
     `<button type="button" data-feeling="${name}">${name}</button>`).join("");
-  updateDraft();
+  selectEntry(entryId ?? draft.viewings[0]?.id);
   initialDraft = JSON.stringify(draft);
   movieDialog.showModal();
   const plot = $("#plot");
@@ -478,20 +694,69 @@ function openMovie(movie) {
   if (manual) $("#new-title").focus();
 }
 
+function today() {
+  const now = new Date();
+  return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function selectEntry(id) {
+  editing = draft.viewings.find(v => v.id === id) || draft;
+  journal.value = editing.journal || "";
+  tags.value = editing.tags || "";
+  $("#history-fields").hidden = !draft.viewings.length;
+  $("#viewing-fields").hidden = editing === draft;
+  $("#log-viewing").textContent = draft.viewings.length ? "Watch again" : "Log a viewing";
+  $("#entry-select").replaceChildren(...draft.viewings.map((v, i) =>
+    new Option(`Viewing ${draft.viewings.length - i} · ${displayDay(v.watchedOn)}`, v.id)),
+    new Option("Movie notes", ""));
+  $("#entry-select").value = editing === draft ? "" : id;
+  $("#watched-on").max = today();
+  $("#watched-on").value = editing.watchedOn || "";
+  updateDraft();
+}
+
+function logViewing() {
+  const entry = { id: Date.now() + "-" + crypto.randomUUID(), watchedOn: today(),
+    rating: 0, feeling: "", journal: "", tags: "" };
+  if (!draft.viewings.length && !hasJournal(saved.get(draft.id) || {})) {
+    for (const key of ["rating", "feeling", "journal", "tags"]) {
+      entry[key] = draft[key];
+      draft[key] = key === "rating" ? 0 : "";
+    }
+  }
+  draft.viewings.unshift(entry);
+  draft.watched = true;
+  draft.watchLater = false;
+  selectEntry(entry.id);
+}
+$("#log-viewing").onclick = logViewing;
+$("#entry-select").onchange = event => selectEntry(event.target.value);
+$("#watched-on").onchange = () => {
+  if ($("#watched-on").validity.valid) selectEntry(editing.id);
+};
+$("#remove-viewing").onclick = async () => {
+  if (!await confirmAction("Remove viewing?", "Remove this date and its review when you save the movie?", "Remove")) return;
+  draft.viewings = draft.viewings.filter(v => v !== editing);
+  draft.watched = !!draft.viewings.length;
+  if (draft.updatedAt) draft.kept = true;
+  selectEntry(draft.viewings[0]?.id);
+};
+
 function updateDraft() {
-  draft.journal = journal.value.trim();
-  draft.tags = tags.value.trim();
+  editing.journal = journal.value.trim();
+  editing.tags = tags.value.trim();
+  if (editing !== draft) editing.watchedOn = $("#watched-on").value;
   if (!$("#manual-fields").hidden) {
     draft.title = $("#new-title").value.trim();
     draft.date = $("#new-year").value;
   }
   $$("[data-list]").forEach(btn => btn.setAttribute("aria-pressed", draft[btn.dataset.list]));
   $$("[data-stars]").forEach(btn => {
-    btn.classList.toggle("lit", +btn.dataset.stars <= draft.rating);
-    btn.setAttribute("aria-pressed", +btn.dataset.stars === draft.rating);
+    btn.classList.toggle("lit", +btn.dataset.stars <= editing.rating);
+    btn.setAttribute("aria-pressed", +btn.dataset.stars === editing.rating);
   });
-  $$("[data-feeling]").forEach(btn => btn.setAttribute("aria-pressed", draft.feeling === btn.dataset.feeling));
-  $("#share").disabled = !draft.title || !hasJournal(draft);
+  $$("[data-feeling]").forEach(btn => btn.setAttribute("aria-pressed", editing.feeling === btn.dataset.feeling));
+  $("#share").disabled = !draft.title || !hasJournal(editing);
   $("#save").disabled = !draft.title || (!draft.updatedAt && !hasEntry(draft));
 }
 
@@ -500,11 +765,18 @@ movieForm.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
   const { list, feeling, stars } = button.dataset;
-  if (list) {
-    draft[list] = !draft[list];
-    if (list === "watched" && draft.watched) draft.watchLater = false;
-  } else if (feeling) draft.feeling = draft.feeling === feeling ? "" : feeling;
-  else if (stars) draft.rating = draft.rating === Number(stars) ? 0 : Number(stars);
+  if (list === "watched") {
+    if (!draft.watched) logViewing();
+    else if (draft.viewings.length === 1 && editing !== draft) $("#remove-viewing").click();
+    else {
+      selectEntry(draft.viewings[0].id);
+      $("#entry-select").focus();
+      feedback(movieDialog, "Select the viewing you want to edit or remove.");
+    }
+    return;
+  } else if (list) draft[list] = !draft[list];
+  else if (feeling) editing.feeling = editing.feeling === feeling ? "" : feeling;
+  else if (stars) editing.rating = editing.rating === Number(stars) ? 0 : Number(stars);
   else return;
   updateDraft();
 });
@@ -527,7 +799,7 @@ movieForm.onsubmit = async event => {
     $("#save").disabled = true;
     await persist(draft);
     movieDialog.close();
-    toast(hasJournal(draft) ? "Movie and journal saved" : "Movie saved");
+    toast(draft.watched || hasJournal(draft) ? "Movie and journal saved" : "Movie saved");
   } catch (error) {
     $("#save").disabled = false;
     feedback(movieDialog, error.message);
@@ -535,7 +807,7 @@ movieForm.onsubmit = async event => {
 };
 
 async function removeMovie() {
-  if (!await confirmAction("Remove movie?", `Remove “${draft.title}” from all lists and delete its journal entry?`, "Remove")) return;
+  if (!await confirmAction("Remove movie?", `Remove “${draft.title}” from all lists and delete all its viewings and notes?`, "Remove")) return;
   try {
     await persist(draft, true);
     movieDialog.close();
@@ -558,7 +830,7 @@ function shareReview(movie) {
   feedback(shareDialog);
   shareDialog.showModal();
 }
-$("#share").onclick = () => shareReview(draft);
+$("#share").onclick = () => shareReview({ ...draft, ...editing });
 $("#copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(shareText.value);
@@ -603,6 +875,7 @@ async function customize(values) {
   try {
     await api("settings", "PUT", prefs);
     feedback(settings);
+    loadBackups();
   } catch (error) {
     applyPrefs(previous);
     feedback(settings, error.message);
@@ -611,18 +884,118 @@ async function customize(values) {
 
 function libraryInfo() {
   $("#library-info").textContent = connected
-    ? `${saved.size} ${saved.size === 1 ? "movie" : "movies"} · SQLite on this computer. Export a copy before moving devices.`
+    ? `${movieCount(saved.size)} · ${localHost ? "SQLite on this computer." : "Stored in this browser. Enable sync or export before clearing site data."}`
     : "Local library disconnected. Your original browser data hasn’t been changed.";
   $("#export").disabled = $("#import").disabled = !connected;
-  $("#provider").textContent = !connected ? "" : tmdb ? "Search powered by TMDB." : "Online title search by Cinemeta.";
+  $("#snapshots").hidden = !connected;
+  $("#provider").textContent = !connected ? "" : !localHost ? "Online search: TMDB or Cinemeta." : tmdb ? "Search powered by TMDB." : "Online title search by Cinemeta.";
   $("#legacy").hidden = !legacy.length;
   $("#legacy").textContent = connected ? "Import original browser library" : "Export original browser library";
+}
+
+const backups = $("#backups");
+const backupKinds = { daily: "Daily", manual: "Manual", safety: "Before restore", upgrade: "Before upgrade" };
+const movieCount = count => count + (count === 1 ? " movie" : " movies");
+const backupDate = item => new Date(item.createdAt).toLocaleString(undefined,
+  { dateStyle: "medium", timeStyle: "medium" });
+let backupRequest = 0;
+
+async function loadBackups() {
+  if (!connected) return;
+  const request = ++backupRequest;
+  $("#backup-now").disabled = $("#backup-history").disabled = true;
+  $("#backup-list").replaceChildren();
+  $("#backup-status").textContent = "Checking backups…";
+  $("#backup-warning").textContent = "";
+  try {
+    const { items, error, revision, count } = await api("backups");
+    if (request !== backupRequest) return;
+    const latest = items.find(item => item.count !== null);
+    $("#backup-status").textContent = latest
+      ? `Last backup: ${backupDate(latest)} · ${movieCount(latest.count)}`
+      : items.length ? "No valid backups." : "No backups yet. Your first change will create one.";
+    $("#backup-warning").textContent = error ||
+      (items.some(item => item.count === null) ? "Some copies failed verification and cannot be restored." : "");
+    $("#backup-history").disabled = !items.length;
+    for (const item of items) {
+      const row = document.createElement("li");
+      const info = document.createElement("div");
+      const date = document.createElement("small");
+      const button = document.createElement("button");
+      date.textContent = backupDate(item);
+      const valid = item.count !== null;
+      info.textContent = backupKinds[item.kind] + " · " + (valid ? movieCount(item.count) : "Invalid copy");
+      info.append(date);
+      button.className = "soft";
+      button.textContent = "Restore";
+      button.disabled = !valid;
+      button.setAttribute("aria-label", "Restore backup from " + date.textContent);
+      button.onclick = () => restoreBackup(item, revision, count);
+      row.append(info, button);
+      $("#backup-list").append(row);
+    }
+  } catch (error) {
+    if (request !== backupRequest) return;
+    $("#backup-status").textContent = "Backup status unavailable.";
+    $("#backup-warning").textContent = error.status === 404 ? "Restart the local server to enable backups." : error.message;
+    if (backups.open) feedback(backups, $("#backup-warning").textContent);
+  } finally {
+    if (request === backupRequest) $("#backup-now").disabled = false;
+  }
+}
+
+$("#backup-now").onclick = async () => {
+  $("#backup-now").disabled = $("#backup-history").disabled = true;
+  $("#backup-status").textContent = "Creating and checking your backup…";
+  try {
+    await api("backups", "POST", {});
+  } catch (error) {
+    await loadBackups();
+    $("#backup-warning").textContent = error.message;
+    return;
+  }
+  await loadBackups();
+  if (!$("#backup-warning").textContent) $("#backup-status").textContent = "Backup verified. " + $("#backup-status").textContent;
+};
+$("#backup-history").onclick = () => {
+  feedback(backups);
+  backups.showModal();
+  backups.scrollTop = 0;
+};
+
+async function restoreBackup(item, revision, count) {
+  const message = `Replace your current library (${movieCount(count)}) and settings with the copy from ${backupDate(item)} (${movieCount(item.count)})? Changes since then will only be in the safety copy we make first.`;
+  if (!await confirmAction("Restore this backup?", message, "Restore")) return;
+  $("#backup-list").inert = true;
+  feedback(backups, "Saving a safety copy and restoring…");
+  backups.scrollTop = 0;
+  try {
+    await api("backups/restore", "POST", { id: item.id, revision, confirm: true });
+    if (backups.open) backups.close();
+    await connect();
+    libraryInfo();
+    const result = connected ? "Library restored. Your previous library is saved under Before restore."
+      : "Restore finished. Reconnect to refresh the library.";
+    if (settings.open) {
+      feedback(settings, result);
+      $("#settings .feedback").scrollIntoView({ block: "nearest" });
+    }
+    else toast(result);
+  } catch (error) {
+    if (backups.open) feedback(backups, error.message);
+    else toast(error.message);
+  } finally {
+    $("#backup-list").inert = false;
+    await loadBackups();
+  }
 }
 
 $("#settings-open").onclick = () => {
   feedback(settings);
   libraryInfo();
   settings.showModal();
+  settings.scrollTop = 0;
+  loadBackups();
 };
 $$("button[data-theme]").forEach(btn => btn.onclick = () => customize({ theme: btn.dataset.theme }));
 $$("button[data-accent]").forEach(btn => btn.onclick = () => customize({ accent: btn.dataset.accent }));
@@ -630,7 +1003,7 @@ $("#compact").onchange = event => customize({ compact: event.target.checked });
 $("#export").onclick = async () => {
   try {
     const data = await api("library");
-    downloadBackup(data.movies);
+    downloadBackup(data.movies, data.collections);
     feedback(settings, "Backup ready.");
   } catch (error) {
     feedback(settings, error.message);
@@ -638,10 +1011,12 @@ $("#export").onclick = async () => {
 };
 
 async function importBackup(data) {
-  const { imported, skipped } = await api("import", "POST", data);
+  const { imported, skipped, related } = await api("import", "POST", data);
   await connect();
   libraryInfo();
-  const text = `Imported ${imported}. Skipped ${skipped} already in your library.`;
+  loadBackups();
+  const text = `Imported ${imported} movies. Kept ${skipped} existing movies.` +
+    (related ? ` Added ${related} related records.` : "");
   if (settings.open) feedback(settings, text);
   else toast(text);
 }
@@ -678,23 +1053,24 @@ $("#legacy").onclick = $("#migrate").onclick = async () => {
 };
 
 async function connect({ checkForChanges = false } = {}) {
-  if (!localHost) {
-    $("#connection").hidden = false;
-    $("#connection span").textContent = "Catalog preview. " + localMessage;
-    $("#reconnect").outerHTML = '<a class="soft" href="http://127.0.0.1:8000/">Open local app</a>';
-    $("#migrate").textContent = "Export JSON";
-    return;
-  }
+  if (!localHost) $("#connection span").textContent = localMessage;
   try {
     const data = await api("library");
+    if (data.version !== 2) {
+      $("#connection span").textContent = "Restart the local server to enable viewing history and collections.";
+      throw new Error("Restart required");
+    }
     if (checkForChanges && (writing || $("dialog[open]"))) return;
     if (checkForChanges && connected && data.tmdb === tmdb &&
+        JSON.stringify(collections) === JSON.stringify(data.collections) &&
         data.movies.length === saved.size &&
         data.movies.every(movie => saved.get(movie.id)?.updatedAt === movie.updatedAt)) {
       applyPrefs(data.settings);
       return;
     }
     saved.clear();
+    collections = data.collections;
+    if (!collections.some(c => c.id === activeCollection)) activeCollection = "";
     for (const movie of data.movies) saved.set(movie.id, withMetadata(movie));
     applyPrefs(data.settings);
     connected = true;
@@ -707,7 +1083,7 @@ async function connect({ checkForChanges = false } = {}) {
   refresh();
 }
 $("#reconnect").onclick = () => connect();
-if (localHost) {
+{
   window.addEventListener("online", () => connect());
   // Another tab or browser can have changed the same SQLite library.
   window.addEventListener("focus", () => {
@@ -725,6 +1101,10 @@ async function start() {
   }
   navigate();
   await connect();
+  setupSync(async () => {
+    await connect();
+    if (settings.open) { libraryInfo(); loadBackups(); }
+  }, confirmAction);
   try {
     legacy = await readLegacy();
     if (legacy.length && !localStorage.getItem("cinema-migration-dismissed")) {

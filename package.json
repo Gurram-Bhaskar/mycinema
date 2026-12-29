@@ -1,0 +1,11 @@
+{
+  "name": "my-cinema",
+  "private": true,
+  "scripts": {
+    "test": "node test_sync.mjs && node test_year.mjs && node test_recommendations.mjs",
+    "test:hosted": "node test_hosted.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.15"
+  }
+}

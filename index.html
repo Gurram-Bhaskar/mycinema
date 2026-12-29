@@ -23,6 +23,7 @@
         <a href="#favorites"><i data-icon="heart"></i>Favorites</a>
         <a href="#watched"><i data-icon="watched"></i>Watched</a>
         <a href="#journal"><i data-icon="journal"></i>Journal</a>
+        <a href="#collections" aria-label="Collections"><i data-icon="folder"></i><span>Collections</span></a>
       </nav>
       <div class="tools">
         <div role="search" class="search">
@@ -52,8 +53,9 @@
       <div class="section-heading">
         <h1 id="heading">Explore by mood</h1>
         <div class="controls">
+          <button id="for-you" class="subtle" aria-label="For you" aria-expanded="false" aria-controls="picks" title="For you"><i data-icon="sparkle"></i><span>For you</span></button>
           <button id="manual" class="soft" hidden><i data-icon="plus"></i>Add movie</button>
-          <button id="filters" class="subtle"><i data-icon="filter"></i>Filters<span id="filter-count" hidden></span></button>
+          <button id="filters" class="subtle" aria-label="Filters"><i data-icon="filter"></i><span class="filter-label">Filters</span><span id="filter-count" hidden></span></button>
           <label class="subtle sort-wrap">
             <i data-icon="sort"></i><span id="sort-label">Recommended</span><i data-icon="down"></i>
             <select aria-label="Sort movies" id="sort-by">
@@ -67,7 +69,24 @@
           </label>
         </div>
       </div>
+      <section id="year-panel" hidden aria-labelledby="year-title">
+        <div class="year-title">
+          <h2 id="year-title"><button id="toggle-year" aria-expanded="true" aria-controls="year-summary"><i data-icon="cinema"></i>Year in Cinema<i data-icon="down"></i></button></h2>
+          <select id="watch-year" aria-label="Viewing year"></select>
+        </div>
+        <div id="year-summary"></div>
+      </section>
+      <div id="timeline-controls" hidden></div>
       <div id="moods" aria-label="Filter by mood" role="group"></div>
+      <section id="picks" aria-labelledby="pick-heading" hidden>
+        <h3 id="pick-heading">Mood picks</h3>
+        <div id="pick-row"></div>
+      </section>
+      <div id="collection-controls" hidden>
+        <select id="collection-select" aria-label="Browse collections"></select>
+        <button id="edit-collection" class="subtle" hidden>Manage</button>
+        <button class="soft" data-new-collection><i data-icon="plus"></i>New collection</button>
+      </div>
       <div id="search-status" role="status" hidden></div>
       <div id="grid" class="grid"></div>
       <button id="show-more" class="soft" hidden>Show more<i data-icon="down"></i></button>
@@ -107,11 +126,26 @@
         </div>
       </div>
       <div class="list-buttons" aria-label="Save to lists" role="group"></div>
+      <details id="membership">
+        <summary>Collections <span id="membership-count"></span></summary>
+        <div id="membership-options"></div>
+        <button class="text-button" type="button" data-new-collection>+ New collection</button>
+      </details>
       <div class="journal-heading">
         <h3>My journal</h3>
+        <button type="button" id="log-viewing" class="text-button">Log a viewing</button>
+      </div>
+      <div id="history-fields" hidden>
+        <select id="entry-select" aria-label="Journal entry"></select>
+        <div id="viewing-fields">
+          <label>Watched on<input type="date" id="watched-on"></label>
+          <button type="button" class="text-button" id="remove-viewing">Remove viewing</button>
+        </div>
+      </div>
+      <div class="rating-row">
+        <p class="prompt">How did it make you feel?</p>
         <div id="rating" role="group" aria-label="My rating out of five"></div>
       </div>
-      <p class="prompt">How did it make you feel?</p>
       <div id="feelings" role="group" aria-label="My feeling"></div>
       <label class="sr" for="journal-text">My thoughts</label>
       <textarea id="journal-text" rows="4" placeholder="Write your thoughts, a favorite scene, or a line that stayed with you…" maxlength="200002"></textarea>
@@ -122,6 +156,21 @@
         <button id="delete-movie" type="button" class="circle danger" aria-label="Delete movie" title="Delete movie"><i data-icon="trash"></i></button>
         <button id="share" type="button" class="soft"><i data-icon="share"></i>Share</button>
         <button id="save" class="primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="collection-dialog" aria-labelledby="collection-title">
+    <form id="collection-form">
+      <div class="dialog-title">
+        <h2 id="collection-title">New collection</h2>
+        <button type="button" class="circle" data-close aria-label="Close collection"><i data-icon="close"></i></button>
+      </div>
+      <label>Name<input id="collection-name" maxlength="60" required placeholder="Comfort films" autofocus></label>
+      <p class="feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" class="danger text-button" id="delete-collection">Delete collection</button>
+        <button class="primary" id="save-collection">Create</button>
       </div>
     </form>
   </dialog>
@@ -150,6 +199,17 @@
       <hr>
       <h3>Library &amp; backups</h3>
       <p class="hint" id="library-info"></p>
+      <button class="sync-link soft" id="sync-open">Cloud sync <span id="sync-badge">Off</span></button>
+      <section id="snapshots" aria-label="Local backups" hidden>
+        <strong>Automatic backups</strong>
+        <p id="backup-status" class="hint" role="status"></p>
+        <p id="backup-warning" role="alert"></p>
+        <div class="backup-buttons">
+          <button id="backup-now" class="primary">Back up now</button>
+          <button id="backup-history" class="soft">View backups</button>
+        </div>
+        <p class="hint">Keeps seven daily copies on this device. Export JSON to another device for extra protection.</p>
+      </section>
       <div class="backup-buttons">
         <button id="export" class="soft"><i data-icon="download"></i>Export JSON</button>
         <button id="import" class="soft"><i data-icon="upload"></i>Import JSON</button>
@@ -160,6 +220,55 @@
       <p class="feedback" role="status"></p>
       <hr>
       <p class="credits"><strong>TMDB</strong> This product uses the TMDB API but is not endorsed or certified by TMDB. <span id="provider"></span></p>
+    </div>
+  </dialog>
+
+  <dialog id="cloud" aria-labelledby="cloud-title">
+    <div>
+      <div class="dialog-title">
+        <h2 id="cloud-title">Cloud sync</h2>
+        <button class="circle" data-close aria-label="Close cloud sync"><i data-icon="close"></i></button>
+      </div>
+      <p id="sync-status" role="status"></p>
+      <div id="sync-setup">
+        <p class="hint">Connect only your own devices. Sync merges this library with your cloud account, including movies, collections, dates, private reviews, tags, ratings, feelings and preferences. Local snapshots and API credentials stay here.</p>
+        <label id="sync-site-label">Your hosted My Cinema URL<input id="sync-site" type="url" placeholder="https://your-site.netlify.app"></label>
+        <label>Device name<input id="device-name" maxlength="60" placeholder="My laptop"></label>
+        <label>Recovery key · leave blank for a new account<input type="password" autocomplete="off" id="join-key" maxlength="64"></label>
+        <label class="check-row"><input id="consent" type="checkbox">Upload and sync this library</label>
+        <button class="primary" id="sync-enable" disabled>Create sync account</button>
+      </div>
+      <div id="sync-manage" hidden>
+        <div id="key-box" hidden>
+          <strong>Save this key now</strong>
+          <p class="hint">This is the only way to connect another device. Store it in a password manager. Anyone with this key can access your library.</p>
+          <textarea readonly id="recovery-key" rows="3" aria-label="Recovery key"></textarea>
+          <button class="text-button" id="key-saved">I saved the key</button>
+        </div>
+        <div id="conflicts"></div>
+        <div class="backup-buttons">
+          <button class="primary" id="sync-now">Sync now</button>
+          <button class="soft" id="sign-out">Sign out</button>
+        </div>
+        <h3>Devices</h3><div id="devices"></div>
+        <p class="hint">Signing out stops sync but keeps this local library. Revoking a device cannot erase copies it already has.</p>
+        <details><summary>Delete cloud copy</summary>
+          <label>Recovery key<input id="delete-key" type="password" autocomplete="off"></label>
+          <button class="text-button danger" id="cloud-delete">Delete cloud copy</button>
+        </details>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="backups" aria-labelledby="backups-title">
+    <div>
+      <div class="dialog-title">
+        <h2 id="backups-title">Local backups</h2>
+        <button class="circle" data-close aria-label="Close backups"><i data-icon="close"></i></button>
+      </div>
+      <p class="hint">Restore replaces all movies, journal entries and appearance settings. A safety copy lets you undo the restore.</p>
+      <p class="feedback" role="status"></p>
+      <ul id="backup-list"></ul>
     </div>
   </dialog>
 

@@ -1,9 +1,17 @@
 // Cache the UI and local artwork, never the private API or review data.
-const current = "my-cinema-v3";
+const current = "my-cinema-v6";
 const shell = ["/", "/index.html", "/style.css", "/app.js", "/db.js", "/icons.js", "/catalog.json",
-  "/assets/dm-sans.woff2", "/assets/scenes/313369.jpg", "/manifest.json", "/icons/icon-192.svg", "/icons/icon-512.svg"];
+  "/recommendations.mjs", "/year.mjs", "/browser-library.mjs", "/sync-core.mjs", "/sync.mjs", "/assets/dm-sans.woff2", "/assets/scenes/313369.jpg", "/manifest.json", "/icons/icon-192.svg", "/icons/icon-512.svg"];
 self.addEventListener("install", event => event.waitUntil((async () => {
-  await (await caches.open(current)).addAll(shell);
+  const cache = await caches.open(current);
+  await cache.addAll(shell);
+  const films = await (await cache.match("/catalog.json")).json();
+  const artwork = films.map(movie => "/assets/posters/" + movie.id + ".jpg");
+  for (const id of ["157336", "693134", "1184918", "579974"]) {
+    artwork.push("/assets/scenes/" + id + ".jpg");
+  }
+  // Missing artwork must not prevent installation of the working offline app.
+  await Promise.allSettled(artwork.map(url => cache.add(url)));
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", event => event.waitUntil((async () => {
@@ -19,6 +27,10 @@ self.addEventListener("fetch", event => {
       !(shell.includes(url.pathname) || url.pathname.startsWith("/assets/"))) return;
   event.respondWith((async () => {
     const cache = await caches.open(current);
+    if (url.pathname.startsWith("/assets/")) {
+      const cached = await cache.match(request);
+      if (cached) return cached;
+    }
     try {
       const response = await fetch(request);
       if (response.ok) await cache.put(request, response.clone()).catch(() => {});

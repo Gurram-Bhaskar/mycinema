@@ -1,5 +1,6 @@
 // One small stroke set shared by the navigation, journal, and movie controls.
 const paths = {
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   cinema: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 11 0 6.5q-.5-2 1.8-2.5L19.5.4Q22-.2 22.4 2l.8 3.8-22 4.6H23v9.2a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3zM4.2 3.5 8 7.6l2.8-.6-3.9-4.1zm7-1.5 3.9 4.1 2.8-.6-3.9-4.1zm-1.8 11.3v6.4q0 .6.6.3l5.7-3.1q.7-.4 0-.8L10 13q-.6-.3-.6.3Z"/>',
   compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16.2 7.8-2.6 5.8-5.8 2.6 2.6-5.8z"/>',
   bookmark: '<path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21z"/>',

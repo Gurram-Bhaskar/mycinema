@@ -1,4 +1,24 @@
 [build]
-  # Static preview / backup retrieval only. Never publish local data or secrets.
-  command = "mkdir -p dist && cp -R index.html app.js db.js icons.js style.css catalog.json manifest.json sw.js icons assets dist/"
+  command = "mkdir -p dist && cp -R index.html app.js db.js icons.js recommendations.mjs year.mjs browser-library.mjs sync-core.mjs sync.mjs style.css catalog.json manifest.json sw.js icons assets dist/"
   publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/search"
+  to = "/.netlify/functions/search"
+  status = 200
+
+[[redirects]]
+  from = "/api/sync"
+  to = "/.netlify/functions/sync"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' https://image.tmdb.org https://images.metahub.space; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
+    X-Content-Type-Options = "nosniff"

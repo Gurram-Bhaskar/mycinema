@@ -1,5 +1,16 @@
-// Library writes go only to the local SQLite service.
+import { browserApi } from "./browser-library.mjs";
+
+export const localHost = !!document.querySelector('meta[name="local-sqlite"]');
 export async function api(path, method = "GET", body, signal) {
+  const result = await (!localHost && !path.startsWith("search?")
+    ? browserApi(path, method, body) : serverApi(path, method, body, signal));
+  if (method !== "GET" && !["backups", "sync-apply"].includes(path)) {
+    window.dispatchEvent(new Event("cinema-write"));
+  }
+  return result;
+}
+
+async function serverApi(path, method, body, signal) {
   let response;
   try {
     response = await fetch("/api/" + path, {
@@ -44,8 +55,10 @@ export function readLegacy() {
   });
 }
 
-export function downloadBackup(movies) {
-  const content = JSON.stringify({ exportedAt: new Date().toISOString(), movies }, null, 2);
+export function downloadBackup(movies, collections) {
+  const content = JSON.stringify({
+    version: collections ? 2 : 1, exportedAt: new Date().toISOString(), movies, collections,
+  }, null, 2);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([content], { type: "application/json" }));
   link.download = `my-cinema-${new Date().toISOString().slice(0, 10)}.json`;

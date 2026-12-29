@@ -13,12 +13,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-from library import Conflict, ID_PATTERN, Library, check
+from library import BackupError, Conflict, ID_PATTERN, Library, check
 
 ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "data" / "cinema.sqlite3"
 STATIC = {"index.html", "app.js", "icons.js", "db.js", "style.css", "manifest.json",
-          "catalog.json", "sw.js"}
+          "catalog.json", "recommendations.mjs", "year.mjs", "sw.js",
+          "sync.mjs", "sync-core.mjs", "browser-library.mjs"}
 GENRES = {28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime",
           99: "Documentary", 18: "Drama", 10751: "Family", 14: "Fantasy", 36: "History",
           27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance",
@@ -119,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; img-src 'self' https://image.tmdb.org https://images.metahub.space; "
+                         "default-src 'self'; connect-src 'self' https:; img-src 'self' https://image.tmdb.org https://images.metahub.space; "
                          "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         self.end_headers()
         if self.command != "HEAD":
@@ -140,6 +141,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.command in ("GET", "HEAD"):
                 if url.path == "/api/library":
                     return self.send(200, {**self.server.library.read(), "tmdb": bool(self.server.key)})
+                if url.path == "/api/backups":
+                    return self.send(200, self.server.library.backup_status())
                 if url.path == "/api/search":
                     return self.search(parse_qs(url.query))
                 return self.static(url.path)
@@ -149,6 +152,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(size))
             check(isinstance(payload, dict), "Expected a JSON object.")
             return self.write(url.path, payload)
+        except BackupError as error:
+            self.send(409, {"error": str(error)})
         except Conflict:
             self.send(409, {"error": "This movie changed in another window. Reopen it to edit the latest version."})
         except (ValueError, OverflowError, RecursionError) as error:
@@ -160,6 +165,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def write(self, path, body):
         db = self.server.library
+        if path == "/api/sync-apply" and self.command == "POST":
+            check(isinstance(body.get("base"), dict) and isinstance(body.get("library"), dict))
+            return self.send(200, db.merge(body["library"], replace_base=body["base"]))
+        if path == "/api/collections" and self.command == "POST":
+            check("id" not in body)
+            return self.send(201, db.collection(body))
+        if path == "/api/collections" and self.command in ("PUT", "DELETE"):
+            check("id" in body)
+            return self.send(200, db.collection(body, delete=self.command == "DELETE"))
+        if path == "/api/backups" and self.command == "POST":
+            db.backup_now()
+            return self.send(201, {"created": True})
+        if path == "/api/backups/restore" and self.command == "POST":
+            check(body.get("confirm") is True, "Confirm the restore before continuing.")
+            check(isinstance(body.get("id"), str) and isinstance(body.get("revision"), str),
+                  "Select a backup and review the current library first.")
+            db.restore(body["id"], body["revision"])
+            return self.send(200, {"restored": True})
         if path == "/api/import" and self.command == "POST":
             return self.send(200, db.merge(body))
         if path == "/api/settings" and self.command == "PUT":
@@ -181,7 +204,10 @@ class Handler(BaseHTTPRequestHandler):
             if file.is_file():
                 mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
                 cache = "public, max-age=86400" if name.startswith("assets/") else "no-cache"
-                return self.send(200, file.read_bytes(), mime, cache)
+                content = file.read_bytes()
+                if name == "index.html":
+                    content = content.replace(b"<head>", b'<head><meta name="local-sqlite" content="true">')
+                return self.send(200, content, mime, cache)
         self.send(404, {"error": "File not found."})
 
     def search(self, params):
@@ -203,6 +229,7 @@ class Handler(BaseHTTPRequestHandler):
 def make_server(port, path=DATABASE):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.library = Library(path)
+    server.library.daily_backup()
     server.key = tmdb_key()
     return server
 
